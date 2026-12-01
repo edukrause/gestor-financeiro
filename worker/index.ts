@@ -22,7 +22,8 @@ export default {
       return await finance(request, url, env.DB, user.id)
     } catch (error) {
       if (error instanceof HttpError) {
-        return json({ error: error.message }, error.status, error.status === 429 ? { 'Retry-After': '60' } : undefined)
+        const headers = error.retryAfter === undefined ? undefined : { 'Retry-After': String(error.retryAfter) }
+        return json({ error: error.message }, error.status, headers)
       }
       console.error('Falha ao processar a API do Gestor Financeiro', error)
       return json({ error: 'Serviço temporariamente indisponível. Tente novamente.' }, 500)

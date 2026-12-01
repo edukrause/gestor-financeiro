@@ -1,4 +1,5 @@
 import { HttpError, json, readBody, type Env } from './http'
+import { isPin } from '../src/data/pin'
 
 type Account = {
   id: string
@@ -11,6 +12,8 @@ type Account = {
 
 const encoder = new TextEncoder()
 const sessionSeconds = 14 * 24 * 60 * 60
+const passwordWindowSeconds = 15 * 60
+const passwordAttemptLimit = 5
 const tokenPattern = /^[A-Za-z0-9_-]{43}$/
 const dummySalt = 'AAAAAAAAAAAAAAAAAAAAAA'
 const dummyHash = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
@@ -55,10 +58,15 @@ function readEmail(value: unknown) {
   return email
 }
 
-function readPassword(value: unknown, isNew = false) {
-  if (typeof value !== 'string' || !value || value.length > 128 || (isNew && [...value].length < 15)) {
-    throw new HttpError(400, isNew ? 'A senha deve ter de 15 a 128 caracteres.' : 'Informe a sua senha.')
+function readPassword(value: unknown) {
+  if (typeof value !== 'string' || !value || value.length > 128) {
+    throw new HttpError(400, 'Informe a sua senha.')
   }
+  return value
+}
+
+function readNewPassword(value: unknown) {
+  if (!isPin(value)) throw new HttpError(400, 'A senha deve ter exatamente 6 dígitos.')
   return value
 }
 
@@ -103,7 +111,23 @@ async function limitAuth(env: Env, request: Request, email?: string) {
   const limiter = email === undefined ? env.AUTH_IP : env.AUTH_ACCOUNT
   const key = email === undefined ? request.headers.get('CF-Connecting-IP') ?? 'local' : await sha256(email)
   if (!(await limiter.limit({ key })).success) {
-    throw new HttpError(429, 'Muitas tentativas. Aguarde um minuto e tente novamente.')
+    throw new HttpError(429, 'Muitas tentativas. Aguarde um minuto e tente novamente.', 60)
+  }
+}
+
+async function reservePasswordAttempt(db: D1Database, userId: string) {
+  const now = Date.now()
+  // D1 serializes the reservation across Cloudflare locations before checking the password.
+  const reservation = await db.prepare(`
+    INSERT INTO password_attempts (user_id, expires_at, attempts) VALUES (?1, ?2, 1)
+    ON CONFLICT(user_id) DO UPDATE SET
+      attempts = CASE WHEN expires_at <= ?3 THEN 1 ELSE attempts + 1 END,
+      expires_at = CASE WHEN expires_at <= ?3 THEN excluded.expires_at ELSE expires_at END
+    WHERE expires_at <= ?3 OR attempts < ?4
+    RETURNING attempts
+  `).bind(userId, now + passwordWindowSeconds * 1000, now, passwordAttemptLimit).first()
+  if (!reservation) {
+    throw new HttpError(429, 'Muitas tentativas de senha. Aguarde até 15 minutos ou recupere seu acesso.', passwordWindowSeconds)
   }
 }
 
@@ -135,7 +159,7 @@ export async function auth(request: Request, url: URL, env: Env, ctx: ExecutionC
   `).bind(email).first<Account>()
 
   if (action === 'register') {
-    const password = readPassword(body.password, true)
+    const password = readNewPassword(body.password)
     const salt = randomToken(16)
     const recoveryCode = randomToken(32)
     const [passwordHash, recoveryHash] = await Promise.all([hashPassword(password, salt, env), sha256(recoveryCode)])
@@ -155,13 +179,21 @@ export async function auth(request: Request, url: URL, env: Env, ctx: ExecutionC
 
   if (action === 'login' || action === 'change-password') {
     const password = readPassword(body.password)
+    if (account) await reservePasswordAttempt(db, account.id)
     const hash = await hashPassword(password, account?.password_salt ?? dummySalt, env)
     if (!equal(hash, account?.password_hash ?? dummyHash) || !account) {
       throw new HttpError(401, action === 'login' ? 'E-mail ou senha inválidos.' : 'A senha atual está incorreta.')
     }
     if (action === 'login') {
       const { token, insert } = await newSession(db, account.id, account.auth_version)
-      if (!(await insert.run()).meta.changes) throw new HttpError(401, 'E-mail ou senha inválidos.')
+      const [created] = await db.batch([
+        insert,
+        db.prepare(`
+          DELETE FROM password_attempts WHERE user_id = ?
+          AND EXISTS (SELECT 1 FROM users WHERE id = ? AND auth_version = ?)
+        `).bind(account.id, account.id, account.auth_version),
+      ])
+      if (!created.meta.changes) throw new HttpError(401, 'E-mail ou senha inválidos.')
       ctx.waitUntil(db.prepare(`
         DELETE FROM sessions WHERE token_hash IN (
           SELECT token_hash FROM sessions WHERE expires_at <= ? LIMIT 100
@@ -181,7 +213,7 @@ export async function auth(request: Request, url: URL, env: Env, ctx: ExecutionC
   }
 
   if (!account) throw new HttpError(401, 'Entre na sua conta para continuar.')
-  const password = readPassword(body.newPassword, true)
+  const password = readNewPassword(body.newPassword)
   const salt = randomToken(16)
   const recoveryCode = randomToken(32)
   const [passwordHash, recoveryHash] = await Promise.all([hashPassword(password, salt, env), sha256(recoveryCode)])
@@ -200,6 +232,10 @@ export async function auth(request: Request, url: URL, env: Env, ctx: ExecutionC
       INSERT INTO sessions (token_hash, user_id, auth_version, expires_at)
       SELECT ?, id, auth_version, ? FROM users WHERE id = ? AND password_hash = ?
     `).bind(await sha256(token), Date.now() + sessionSeconds * 1000, account.id, passwordHash),
+    db.prepare(`
+      DELETE FROM password_attempts WHERE user_id = ?
+      AND EXISTS (SELECT 1 FROM users WHERE id = ? AND password_hash = ?)
+    `).bind(account.id, account.id, passwordHash),
   ])
   if (!updated.meta.changes || !issued.meta.changes) {
     throw new HttpError(409, 'A senha mudou em outra sessão. Entre novamente.')
