@@ -1,5 +1,5 @@
 import { HttpError, json, readBody, type Env } from './http'
-import { isPin, maxPasswordLength, minPinLength } from '../src/data/pin'
+import { maxPasswordLength, minPasswordLength } from '../src/data/password'
 
 type Account = {
   id: string
@@ -66,7 +66,10 @@ function readPassword(value: unknown) {
 }
 
 function readNewPassword(value: unknown) {
-  if (!isPin(value)) throw new HttpError(400, `Use de ${minPinLength} a ${maxPasswordLength} dígitos na senha.`)
+  if (typeof value !== 'string' || value.length < minPasswordLength || value.length > maxPasswordLength) {
+    throw new HttpError(400, `Use de ${minPasswordLength} a ${maxPasswordLength} caracteres na senha.`)
+  }
+  if (/[\r\n]/.test(value)) throw new HttpError(400, 'A senha não pode incluir quebras de linha.')
   return value
 }
 

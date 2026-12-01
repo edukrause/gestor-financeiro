@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { api, errorMessage, type Account, type AuthResult } from '../data/api'
-import { maxPasswordLength, minPinLength, pinPattern } from '../data/pin'
+import { maxPasswordLength, minPasswordLength } from '../data/password'
 import type { Goal, Transaction } from '../data/types'
 
 export function Dialog({ title, busy, onClose, children }: {
@@ -160,11 +160,11 @@ export function ProfileForm({ account, busy, onChange, onLogout, setBusy }: {
     <p className="profile-email">{account.email}</p>
     <form className="app-form" onSubmit={submit}>
       <label>Senha atual<input name="password" type="password" required maxLength={maxPasswordLength} autoComplete="current-password" /></label>
-      <label>Nova senha<input name="newPassword" type="password" required minLength={minPinLength} maxLength={maxPasswordLength}
-        pattern={pinPattern} inputMode="numeric" autoComplete="new-password" aria-describedby="profile-hint" /></label>
-      <p id="profile-hint" className="form-hint">Use pelo menos {minPinLength} dígitos. Os outros dispositivos sairão da conta.</p>
-      <label>Confirmar nova senha<input name="confirmation" type="password" required minLength={minPinLength} maxLength={maxPasswordLength}
-        pattern={pinPattern} inputMode="numeric" autoComplete="new-password" /></label>
+      <label>Nova senha<input name="newPassword" type="password" required minLength={minPasswordLength} maxLength={maxPasswordLength}
+        autoComplete="new-password" aria-describedby="profile-hint" /></label>
+      <p id="profile-hint" className="form-hint">Use pelo menos {minPasswordLength} caracteres. Os outros dispositivos sairão da conta.</p>
+      <label>Confirmar nova senha<input name="confirmation" type="password" required minLength={minPasswordLength} maxLength={maxPasswordLength}
+        autoComplete="new-password" /></label>
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="form-actions">
         <button className="header-button button-main" type="submit" disabled={busy}>Trocar senha</button>
