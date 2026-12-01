@@ -131,6 +131,218 @@ progress::-moz-progress-bar {
     top:8px;
 }
 
+.account-page {
+    min-height:100vh;
+    min-height:100dvh;
+    padding:24px 16px;
+    display:grid;
+    place-items:center;
+}
+
+.account-card {
+    width:min(100%, 430px);
+    padding:clamp(20px, 6vw, 36px);
+    display:grid;
+    gap:16px;
+}
+
+.account-brand {
+    font-size:14px;
+    font-weight:700;
+    color:var(--primary);
+}
+
+.account-card h1 {
+    font-size:clamp(23px, 6vw, 30px);
+    line-height:1.2;
+}
+
+.app-form {
+    display:grid;
+    gap:14px;
+    min-width:0;
+}
+
+.app-form label,.month-field {
+    display:grid;
+    gap:5px;
+    min-width:0;
+    font-weight:600;
+}
+
+.app-form input:not([type='checkbox']),.app-form select,.month-field input {
+    min-width:0;
+    width:100%;
+    min-height:44px;
+    padding:8px 10px;
+    color:var(--ink);
+    background:var(--surface);
+    border:1px solid var(--muted);
+    border-radius:var(--radius);
+    font:400 16px var(--font);
+}
+
+.app-form input[type='date'] {
+    max-width:100%;
+}
+
+.app-form .check-field {
+    display:flex;
+    align-items:center;
+    gap:8px;
+    min-height:34px;
+}
+
+.check-field input {
+    accent-color:var(--primary);
+    width:18px;
+    height:18px;
+    margin:0;
+}
+
+.app-form :focus-visible,.month-field input:focus-visible,
+.header-button:focus-visible,.text-button:focus-visible {
+    outline:2px solid var(--primary);
+    outline-offset:3px;
+}
+
+.header-button.button-main {
+    color:white;
+    background:#2563eb;
+    border-color:#2563eb;
+}
+
+.header-button.button-danger {
+    color:#b42318;
+    border-color:#b42318;
+}
+
+[data-theme='dark'] .header-button.button-danger {
+    color:#fda4af;
+    border-color:#fda4af;
+}
+
+.header-button:disabled,.favorite-button:disabled,.text-button:disabled {
+    opacity:.65;
+}
+
+.account-links,.form-actions,.dashboard-heading,.goal-actions {
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:10px;
+}
+
+.account-links,.dashboard-heading {
+    justify-content:space-between;
+}
+
+.account-links .text-button,.goal-actions .text-button {
+    min-height:44px;
+    font-size:13px;
+}
+
+.recovery-code {
+    font-family:monospace !important;
+}
+
+.form-hint,.profile-email {
+    color:var(--muted);
+    overflow-wrap:anywhere;
+}
+
+.form-error {
+    padding:10px;
+    color:#9c2618;
+    background:#fff1ef;
+    border-radius:var(--radius);
+}
+
+.app-dialog {
+    width:min(calc(100% - 24px), 480px);
+    max-height:calc(100dvh - 28px);
+    overflow:auto;
+    padding:clamp(16px, 5vw, 24px);
+    color:var(--ink);
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:10px;
+}
+
+.app-dialog::backdrop {
+    background:#0f172ab3;
+}
+
+.dialog-heading {
+    display:flex;
+    justify-content:space-between;
+    gap:12px;
+    align-items:center;
+}
+
+.app-dialog > * + * {
+    margin-top:14px;
+}
+
+.form-row {
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:12px;
+}
+
+.dashboard-heading {
+    margin-bottom:14px;
+}
+
+.month-field input {
+    width:min(100%, 210px);
+}
+
+.month-control {
+    display:flex;
+    align-items:center;
+    gap:5px;
+    min-width:0;
+}
+
+.month-control .header-button {
+    min-width:36px;
+    font-size:19px;
+    line-height:1;
+}
+
+.transactions-toolbar .section-heading {
+    flex-wrap:wrap;
+}
+
+.transactions-toolbar .button-main {
+    margin-inline-start:auto;
+}
+
+.goal .goal-actions {
+    justify-content:flex-start;
+    gap:16px;
+}
+
+.goal h3,.transaction .category {
+    overflow-wrap:anywhere;
+}
+
+@media(max-width:425px) {
+    .header-inner .brand {
+        font-size:14px;
+    }
+
+    .header-inner {
+        padding-inline:12px;
+        column-gap:6px;
+    }
+
+    .header-actions {
+        gap:4px;
+    }
+}
+
 .site-header {
     background:var(--surface);
     border-bottom:1px solid var(--line);

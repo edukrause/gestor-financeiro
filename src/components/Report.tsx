@@ -2,8 +2,9 @@ import { summarizeTransactions } from '../data/finance'
 import type { FinanceMonth, FinanceTotals } from '../data/finance'
 import { currency, signedCurrency, transactionCount } from '../data/format'
 import type { Transaction } from '../data/types'
+import MonthPicker from './MonthPicker'
 
-type Props = { month: FinanceMonth; transactions: Transaction[]; totals: FinanceTotals }
+type Props = { month: FinanceMonth; transactions: Transaction[]; totals: FinanceTotals; onMonthChange: (month: string) => void }
 
 function categoryName(transaction: Transaction) {
   return transaction.category.split('›')[0].trim()
@@ -13,7 +14,7 @@ function shortDate(date: string) {
   return `${date.slice(8)}/${date.slice(5, 7)}`
 }
 
-export default function Report({ month, transactions, totals }: Props) {
+export default function Report({ month, transactions, totals, onMonthChange }: Props) {
   const { income, expenses, balance, spentPercent } = totals
   const dates = transactions.map(transaction => transaction.date).sort()
   const expenseItems = transactions.filter(transaction => transaction.kind === 'expense')
@@ -51,11 +52,7 @@ export default function Report({ month, transactions, totals }: Props) {
             ? `Dados de ${shortDate(dates[0])} a ${shortDate(dates[dates.length - 1])} · ${transactionCount(dates.length)}`
             : 'Nenhum lançamento neste mês'}</p>
         </div>
-        <div className="month-picker" aria-label="Mês do relatório">
-          <button className="header-button" type="button" disabled aria-label="Mês anterior">‹</button>
-          <span>{month.label}</span>
-          <button className="header-button" type="button" disabled aria-label="Próximo mês">›</button>
-        </div>
+        <MonthPicker month={month} label="Mês do relatório" onChange={onMonthChange} />
       </div>
 
       <div className="summary report-summary">
@@ -125,7 +122,6 @@ export default function Report({ month, transactions, totals }: Props) {
           <section className="panel income-panel" aria-labelledby="income-title">
             <div className="section-heading">
               <h2 id="income-title">Renda x gastos</h2>
-              <button className="text-button" type="button" disabled title="Edição de renda indisponível">Editar renda</button>
             </div>
             {spentPercent !== null && (
               <progress value={Math.min(spentPercent, 100)} max={100} aria-label={`${spentPercent}% da renda gasta`}>

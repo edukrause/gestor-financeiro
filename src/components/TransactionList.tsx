@@ -14,6 +14,8 @@ type Props = {
   favoritesOnly: boolean
   onFavoritesOnlyChange: (value: boolean) => void
   onToggleFavorite: (id: number) => void
+  onAdd: () => void
+  busy: boolean
 }
 
 export default function TransactionList({
@@ -28,6 +30,8 @@ export default function TransactionList({
   favoritesOnly,
   onFavoritesOnlyChange,
   onToggleFavorite,
+  onAdd,
+  busy,
 }: Props) {
   return (
     <section className="panel transactions" aria-labelledby="transactions-title">
@@ -35,6 +39,7 @@ export default function TransactionList({
         <div className="section-heading">
           <h2 id="transactions-title">Transações</h2>
           <span>{monthLabel}</span>
+          <button className="header-button button-main" type="button" disabled={busy} onClick={onAdd}>Nova transação</button>
         </div>
         <div className="transaction-controls">
           <div className="filter-buttons" role="group" aria-label="Filtrar por tipo">
@@ -65,10 +70,13 @@ export default function TransactionList({
             transaction={transaction}
             favorite={favorites.includes(transaction.id)}
             onToggleFavorite={onToggleFavorite}
+            busy={busy}
           />
         ))}
       </ul>
-      {transactions.length === 0 && <p className="empty-state">Nenhuma transação encontrada. Tente outra busca ou filtro.</p>}
+      {transactions.length === 0 && <p className="empty-state">{totalCount
+        ? 'Nenhuma transação encontrada. Tente outra busca ou filtro.'
+        : 'Nenhuma transação neste mês.'}</p>}
       <p className="filter-note">Os filtros atualizam a lista e o resumo. O relatório reúne todos os lançamentos do mês.</p>
     </section>
   )

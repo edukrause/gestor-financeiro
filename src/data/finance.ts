@@ -1,14 +1,17 @@
 import type { Transaction, TransactionFilter } from './types'
 
-export function getMonth(transactions: Transaction[]) {
+export function getMonth(transactions: Transaction[], selectedMonth?: string) {
   const latestDate = transactions.reduce(
     (latest, transaction) => transaction.date > latest ? transaction.date : latest,
     '',
   )
   const today = new Date()
-  const key = latestDate
+  const defaultMonth = latestDate
     ? latestDate.slice(0, 7)
     : `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`
+  const key = selectedMonth && /^(19\d{2}|[2-9]\d{3})-(0[1-9]|1[0-2])$/.test(selectedMonth)
+    ? selectedMonth
+    : defaultMonth
   const date = new Date(`${key}-01T00:00:00Z`)
   const name = date.toLocaleDateString('pt-BR', { month: 'long', timeZone: 'UTC' })
   const label = date.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' })

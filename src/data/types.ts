@@ -6,6 +6,7 @@ export type Transaction = {
   date: string
   amount: number
   fixed?: boolean
+  favorite?: boolean
 }
 
 export type Goal = {

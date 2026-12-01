@@ -1,0 +1,18 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "gestor-financeiro",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-08-04",
+  "preview_urls": false,
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": true
+  },
+  "d1_databases": [{ "binding": "DB", "database_name": "gestor-financeiro", "database_id": "bf78e922-e9b2-44cb-a2e6-7d228c412096" }],
+  "ratelimits": [
+    { "name": "AUTH_IP", "namespace_id": "42601", "simple": { "limit": 20, "period": 60 } },
+    { "name": "AUTH_ACCOUNT", "namespace_id": "42602", "simple": { "limit": 6, "period": 60 } }
+  ]
+}

@@ -1,37 +1,36 @@
 # Gestor Financeiro
 
-Aplicação de organização financeira pessoal em React, TypeScript e CSS. A visão geral apresenta transações e metas de economia. O relatório reúne os indicadores do mês de demonstração.
+Aplicação de finanças pessoais com cadastro e login, transações, favoritos, metas e relatório mensal. Os dados são guardados por conta no Cloudflare D1 e podem ser acessados pelo navegador no computador ou no celular.
 
-[Aplicação no GitHub Pages](https://edukrause.github.io/gestor-financeiro/)
+[Abrir Gestor Financeiro](https://gestor-financeiro.edukrause.workers.dev)
 
-## Executar
+## Acesso
+
+Crie uma conta com e-mail e uma senha de pelo menos 15 caracteres. Guarde o código exibido no cadastro. Ele permite recuperar o acesso e é substituído quando você troca ou recupera a senha. Use **Minha conta** para trocar a senha ou sair.
+
+As contas começam vazias. Cadastre a renda como uma transação de entrada e os gastos como saídas. O campo de categoria sugere categorias já usadas. Selecione o mês na Visão geral ou no Relatório.
+
+## Desenvolvimento
+
+Use Node.js 22.12+ ou 24 LTS.
 
 ```bash
-npm install
+npm ci
+npm run db:local
 npm run dev
 ```
 
-Abra o endereço exibido pelo Vite. Para validar o TypeScript e gerar a versão de produção, use `npm run build`. Para abrir o build localmente, use `npm run preview`.
+Antes de iniciar, copie `.dev.vars.example` para `.dev.vars` e preencha `AUTH_PEPPER` com um segredo local aleatório de pelo menos 32 caracteres. Abra o endereço mostrado pelo Wrangler. `npm run build` valida o TypeScript do React e do Worker e gera os arquivos estáticos.
 
-## Dados da Fase 4
+## Publicação
 
-- **Transações.** A listagem principal tem dez itens de demonstração em `public/transacoes.json`, com ID, descrição, categoria, data, valor e tipo. O `useEffect` do `App.tsx` chama `loadTransactions`, que usa o `fetch` nativo para ler o arquivo. O estado recebe `Transaction[]`.
-- **Carregamento e erro.** A lista mostra um esqueleto animado durante a requisição. Se o arquivo estiver indisponível ou inválido, aparece uma mensagem com o botão **Tentar novamente**.
-- **Metas.** As três metas continuam em um vetor local tipado em `src/data/goals.ts` e aparecem mesmo quando a consulta de transações falha.
-- **Totais.** Busca, tipo e favoritos atualizam a lista e os totalizadores da Visão geral. O Relatório, incluindo categorias, semanas e maiores gastos, usa todos os lançamentos do mês mais recente do JSON. Os dados de demonstração são de novembro de 2026.
-- **Interface.** Os estilos usam variáveis CSS e media queries mobile first em 768px e 1024px. Os wireframes originais estão em `docs/`. Os controles de edição de renda e de categorias são ilustrativos.
+O projeto usa Cloudflare Workers com arquivos estáticos e um banco D1 no binding `DB`. A configuração já aponta para o banco do ambiente hospedado. Ao usar outra conta, crie o banco nela e atualize seu ID em `wrangler.jsonc`. Autentique o Wrangler com `npx wrangler login`.
 
-## Desafios implementados
+```bash
+npx wrangler d1 migrations apply DB --remote
+npm run deploy
+```
 
-| Desafio | Como conferir |
-| --- | --- |
-| Persistência local | Favorite uma transação, recarregue e ative **Só favoritos**. Favoritos e preferência de tema são sincronizados com `localStorage` por `useEffect`. |
-| Página de detalhe | Clique no nome de uma transação. Na rota `#/transacao/:id`, confira valor, tipo, categoria e data. Abra o mesmo endereço depois de recarregar. |
-| Busca | Digite `farmacia` para encontrar **Farmácia**. A busca controlada filtra por descrição ou categoria e combina com os filtros de tipo e favoritos. |
-| Esqueleto de carregamento | Use uma rede lenta no DevTools e recarregue. As linhas animadas aparecem enquanto o JSON está em trânsito. A opção de movimento reduzido do sistema desativa a animação. |
-| Publicação | Abra o link do GitHub Pages e acesse uma rota de detalhe diretamente. |
-| Modo escuro | Alterne o tema no cabeçalho. As cores mudam por variáveis CSS e a escolha permanece após recarregar. |
+Na primeira publicação de um ambiente, adicione `AUTH_PEPPER` como segredo do Worker. Use um valor aleatório exclusivo daquele ambiente. Preserve o mesmo valor em publicações seguintes para manter válidas as senhas existentes.
 
-`react-router-dom` foi adicionado para a rota de detalhe. O `HashRouter` permite abrir e recarregar essa rota no GitHub Pages, que hospeda arquivos estáticos. O Vite usa a base `/gestor-financeiro/` para os recursos e para o JSON.
-
-[Roteiro do vídeo da Fase 4](docs/roteiro-fase-4.md) · [Protótipo no Figma](https://www.figma.com/design/UknwSmhfMRSCsfGy6sUwk6/Sem-t%C3%ADtulo?node-id=0-1)
+[Versão acadêmica](https://github.com/edukrause/gestor-financeiro/tree/fase-4-json) · [Protótipo no Figma](https://www.figma.com/design/UknwSmhfMRSCsfGy6sUwk6/Sem-t%C3%ADtulo?node-id=0-1)
