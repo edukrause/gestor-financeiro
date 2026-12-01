@@ -6,7 +6,7 @@ Aplicação de finanças pessoais com cadastro e login, transações, favoritos,
 
 ## Acesso
 
-Crie uma conta com e-mail e uma senha de exatamente seis dígitos. Guarde o código exibido no cadastro. Ele permite recuperar o acesso e é substituído quando você troca ou recupera a senha. Use **Minha conta** para trocar a senha ou sair. Senhas cadastradas antes dessa mudança continuam válidas.
+Crie uma conta com e-mail e uma senha de 6 a 128 dígitos. Guarde o código exibido no cadastro. Ele permite recuperar o acesso e é substituído quando você troca ou recupera a senha. Use **Minha conta** para trocar a senha ou sair. Senhas cadastradas antes dessa mudança continuam válidas.
 
 As contas começam vazias. Cadastre a renda como uma transação de entrada e os gastos como saídas. O campo de categoria sugere categorias já usadas. Selecione o mês na Visão geral ou no Relatório.
 

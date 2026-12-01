@@ -1,5 +1,5 @@
 import { HttpError, json, readBody, type Env } from './http'
-import { isPin } from '../src/data/pin'
+import { isPin, maxPasswordLength, minPinLength } from '../src/data/pin'
 
 type Account = {
   id: string
@@ -59,14 +59,14 @@ function readEmail(value: unknown) {
 }
 
 function readPassword(value: unknown) {
-  if (typeof value !== 'string' || !value || value.length > 128) {
+  if (typeof value !== 'string' || !value || value.length > maxPasswordLength) {
     throw new HttpError(400, 'Informe a sua senha.')
   }
   return value
 }
 
 function readNewPassword(value: unknown) {
-  if (!isPin(value)) throw new HttpError(400, 'A senha deve ter exatamente 6 dígitos.')
+  if (!isPin(value)) throw new HttpError(400, `Use de ${minPinLength} a ${maxPasswordLength} dígitos na senha.`)
   return value
 }
 

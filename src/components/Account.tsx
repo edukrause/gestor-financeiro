@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { api, errorMessage, type AuthResult } from '../data/api'
-import { pinLength, pinPattern } from '../data/pin'
+import { maxPasswordLength, minPinLength, pinPattern } from '../data/pin'
 
 type Mode = 'login' | 'register' | 'recover'
 const labels: Record<Mode, string> = {
@@ -61,18 +61,18 @@ export function AccountScreen({ onSignIn }: { onSignIn: (result: AuthResult) => 
           </label>}
           <label>{mode === 'recover' ? 'Nova senha' : 'Senha'}
             <input name="password" type={showPassword ? 'text' : 'password'} required
-              maxLength={mode === 'login' ? 128 : pinLength}
-              minLength={mode === 'login' ? undefined : pinLength}
+              maxLength={maxPasswordLength}
+              minLength={mode === 'login' ? undefined : minPinLength}
               pattern={mode === 'login' ? undefined : pinPattern}
               inputMode={mode === 'login' ? undefined : 'numeric'}
               autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
               aria-describedby={mode === 'login' ? undefined : 'password-hint'} />
           </label>
           {mode !== 'login' && <>
-            <p id="password-hint" className="form-hint">Use exatamente 6 dígitos.</p>
+            <p id="password-hint" className="form-hint">Use pelo menos {minPinLength} dígitos.</p>
             <label>Confirmar senha
               <input name="confirmation" type={showPassword ? 'text' : 'password'} required
-                minLength={pinLength} maxLength={pinLength} pattern={pinPattern}
+                minLength={minPinLength} maxLength={maxPasswordLength} pattern={pinPattern}
                 inputMode="numeric" autoComplete="new-password" />
             </label>
           </>}

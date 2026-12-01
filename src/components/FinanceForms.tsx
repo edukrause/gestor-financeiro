@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { api, errorMessage, type Account, type AuthResult } from '../data/api'
-import { pinLength, pinPattern } from '../data/pin'
+import { maxPasswordLength, minPinLength, pinPattern } from '../data/pin'
 import type { Goal, Transaction } from '../data/types'
 
 export function Dialog({ title, busy, onClose, children }: {
@@ -159,11 +159,11 @@ export function ProfileForm({ account, busy, onChange, onLogout, setBusy }: {
   return <>
     <p className="profile-email">{account.email}</p>
     <form className="app-form" onSubmit={submit}>
-      <label>Senha atual<input name="password" type="password" required maxLength={128} autoComplete="current-password" /></label>
-      <label>Nova senha<input name="newPassword" type="password" required minLength={pinLength} maxLength={pinLength}
+      <label>Senha atual<input name="password" type="password" required maxLength={maxPasswordLength} autoComplete="current-password" /></label>
+      <label>Nova senha<input name="newPassword" type="password" required minLength={minPinLength} maxLength={maxPasswordLength}
         pattern={pinPattern} inputMode="numeric" autoComplete="new-password" aria-describedby="profile-hint" /></label>
-      <p id="profile-hint" className="form-hint">Use exatamente 6 dígitos. Os outros dispositivos sairão da conta.</p>
-      <label>Confirmar nova senha<input name="confirmation" type="password" required minLength={pinLength} maxLength={pinLength}
+      <p id="profile-hint" className="form-hint">Use pelo menos {minPinLength} dígitos. Os outros dispositivos sairão da conta.</p>
+      <label>Confirmar nova senha<input name="confirmation" type="password" required minLength={minPinLength} maxLength={maxPasswordLength}
         pattern={pinPattern} inputMode="numeric" autoComplete="new-password" /></label>
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="form-actions">
