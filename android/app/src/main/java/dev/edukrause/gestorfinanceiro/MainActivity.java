@@ -87,7 +87,7 @@ public class MainActivity extends Activity {
             }
         });
         if (state != null) web.restoreState(state); else web.loadUrl(START_URL);
-        updater = new Updater(this);
+        updater = new Updater(this, web);
     }
 
     @Override
