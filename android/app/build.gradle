@@ -13,6 +13,8 @@ android {
         targetSdk 35
         versionCode versionProps['versionCode'].toInteger()
         versionName versionProps['versionName']
+        // Só celulares Android de 64 bits (todos os atuais); deixa o APK bem menor.
+        ndk { abiFilters 'arm64-v8a' }
         buildConfigField 'String', 'UPDATE_URL',
             '"https://raw.githubusercontent.com/edukrause/gestor-financeiro/app-updates/version.json"'
     }
@@ -30,4 +32,9 @@ android {
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 
-dependencies { implementation 'androidx.core:core:1.13.1' }
+dependencies {
+    implementation 'androidx.core:core:1.13.1'
+    // Leitura de comprovantes (texto de imagem), feita no aparelho, sem internet.
+    implementation 'com.google.mlkit:text-recognition:16.0.1'
+    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')
+}

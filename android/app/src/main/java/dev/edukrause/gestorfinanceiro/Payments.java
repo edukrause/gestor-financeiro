@@ -43,6 +43,29 @@ final class Payments implements SharedPreferences.OnSharedPreferenceChangeListen
         return flat != null && flat.contains(new ComponentName(activity, PaymentListener.class).flattenToString());
     }
 
+    /** Comprovante compartilhado com o app: lê, guarda na fila e abre a janela de lançamento. */
+    void handleShare(android.content.Intent intent) {
+        if (!ReceiptReader.isShare(intent)) return;
+        android.widget.Toast.makeText(activity, "Lendo comprovante…", android.widget.Toast.LENGTH_SHORT).show();
+        android.content.Context app = activity.getApplicationContext();
+        new Thread(() -> {
+            String msg = null;
+            try {
+                ReceiptParser.Result r = ReceiptParser.parse(ReceiptReader.read(app, intent));
+                if (r == null) msg = "Não encontrei o valor nesse comprovante.";
+                else if (PaymentStore.add(app, new PaymentParser.Result(r.kind, r.cents, r.name), "receipt", "Comprovante",
+                        System.currentTimeMillis(), r.date) == null) msg = "Esse pagamento já estava na fila.";
+            } catch (Throwable e) {
+                msg = "Não consegui ler esse comprovante.";
+            }
+            String m = msg;
+            main.post(() -> {
+                if (m != null) android.widget.Toast.makeText(activity, m, android.widget.Toast.LENGTH_LONG).show();
+                if (resumed) { main.removeCallbacks(next); main.postDelayed(next, 300); }
+            });
+        }).start();
+    }
+
     void onResume() {
         resumed = true;
         PaymentStore.prefs(activity).registerOnSharedPreferenceChangeListener(this);
@@ -77,9 +100,12 @@ final class Payments implements SharedPreferences.OnSharedPreferenceChangeListen
         if (url == null || !url.startsWith(MainActivity.START_URL)) return;
         WebDialog.busy(web, BRIDGE, busy -> {
             if (busy) { main.postDelayed(next, 2000); return; }
-            if (!enabled()) { maybeAskToEnable(); return; }
             List<PaymentStore.Item> items = PaymentStore.all(activity);
-            if (items.isEmpty()) { if (showing != null) { WebDialog.close(web, BRIDGE); showing = null; } return; }
+            if (items.isEmpty()) {
+                if (showing != null) { WebDialog.close(web, BRIDGE); showing = null; }
+                if (!enabled()) maybeAskToEnable();
+                return;
+            }
             show(items.get(0), items.size());
         });
     }

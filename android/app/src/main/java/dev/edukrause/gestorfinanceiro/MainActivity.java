@@ -93,6 +93,7 @@ public class MainActivity extends Activity {
         if (state != null) web.restoreState(state); else web.loadUrl(START_URL);
         updater = new Updater(this, web);
         payments = new Payments(this, web);
+        if (state == null) payments.handleShare(getIntent());
     }
 
     @Override
@@ -101,6 +102,13 @@ public class MainActivity extends Activity {
             fileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
             fileCallback = null;
         } else super.onActivityResult(code, result, data);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        payments.handleShare(intent);
     }
 
     @Override

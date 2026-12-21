@@ -1,0 +1,124 @@
+package dev.edukrause.gestorfinanceiro;
+
+import java.util.Calendar;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** Lê o texto de um comprovante (Pix, transferência, boleto) compartilhado com o app. */
+final class ReceiptParser {
+    static final class Result {
+        final String kind, name, date;
+        final long cents;
+        Result(String kind, long cents, String name, String date) { this.kind = kind; this.cents = cents; this.name = name; this.date = date; }
+        @Override public String toString() { return kind + " " + cents + " \"" + name + "\" " + date; }
+    }
+
+    private static final Pattern AMOUNT = Pattern.compile("R\\$\\s*(\\d{1,3}(?:\\.\\d{3})+,\\d{2}|\\d+,\\d{2})");
+    /** Começo do bloco de quem recebeu o dinheiro. */
+    private static final Pattern TO = Pattern.compile(
+        "^(destino|destinatario|para|recebedor|favorecido|beneficiario|quem recebeu|dados do recebedor|dados do destinatario|pago para|enviado para|transferido para)\\b\\s*:?\\s*(.*)$");
+    /** Começo do bloco de quem pagou (usado quando o comprovante é de dinheiro recebido). */
+    private static final Pattern FROM = Pattern.compile(
+        "^(origem|pagador|remetente|quem pagou|dados do pagador|enviado por|de)\\b\\s*:?\\s*(.*)$");
+    private static final Pattern LABEL_NAME = Pattern.compile("^(nome|razao social|nome do recebedor|nome do favorecido)\\b\\s*:?\\s*(.*)$");
+    private static final Pattern NOT_NAME = Pattern.compile(
+        "^(cpf|cnpj|instituicao|banco|agencia|conta|chave|tipo|valor|data|id|identificador|autenticacao|codigo|r\\$|\\*|\\d|ag\\b|cc\\b|pix\\b|nu pagamentos|ispb).*");
+    private static final Pattern DATE_NUM = Pattern.compile("\\b(\\d{2})/(\\d{2})/(\\d{4})\\b");
+    private static final Pattern DATE_TXT = Pattern.compile("\\b(\\d{1,2})\\s*(?:de\\s+)?(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-z]*\\.?\\s*(?:de\\s+)?(\\d{4})\\b");
+    private static final String MONTHS = "janfevmarabrmaijunjulagosetoutnovdez";
+
+    private ReceiptParser() {}
+
+    static Result parse(String text) {
+        if (text == null) return null;
+        String[] raw = text.split("\\r?\\n");
+        String[] lines = new String[raw.length], plain = new String[raw.length];
+        for (int i = 0; i < raw.length; i++) {
+            lines[i] = raw[i].trim().replaceAll("\\s+", " ");
+            plain[i] = PaymentParser.plain(lines[i]);
+        }
+        String all = PaymentParser.plain(text);
+
+        long cents = amount(lines, plain);
+        if (cents <= 0) return null;
+
+        boolean income = all.contains("pix recebido") || all.contains("voce recebeu") || all.contains("transferencia recebida")
+            || all.contains("comprovante de recebimento");
+        String name = block(lines, plain, income ? FROM : TO);
+        if (name == null && !income) name = block(lines, plain, LABEL_NAME);
+        if (name == null) name = all.contains("boleto") ? "Pagamento de boleto" : income ? "Pix recebido" : "Pix enviado";
+        return new Result(income ? "income" : "expense", cents, name, date(all));
+    }
+
+    private static long amount(String[] lines, String[] plain) {
+        for (int i = 0; i < lines.length; i++) {
+            if (!plain[i].startsWith("valor") && !plain[i].contains("total")) continue;
+            Matcher m = AMOUNT.matcher(lines[i]);
+            if (m.find()) return PaymentParser.toCents(m.group(1));
+            if (i + 1 < lines.length && (m = AMOUNT.matcher(lines[i + 1])).find()) return PaymentParser.toCents(m.group(1));
+        }
+        for (String l : lines) { Matcher m = AMOUNT.matcher(l); if (m.find()) return PaymentParser.toCents(m.group(1)); }
+        return 0;
+    }
+
+    /** Nome que vem logo depois do título do bloco ("Destino", "Nome: FULANO", ou a primeira linha que parece nome). */
+    private static String block(String[] lines, String[] plain, Pattern head) {
+        for (int i = 0; i < lines.length; i++) {
+            Matcher h = head.matcher(plain[i]);
+            if (!h.find()) continue;
+            String rest = cut(lines[i], plain[i].length() - h.group(2).length());
+            if (head == LABEL_NAME) { if (looksLikeName(rest)) return clean(rest); continue; }
+            if (looksLikeName(rest) && !LABEL_NAME.matcher(PaymentParser.plain(rest)).find()) return clean(rest);
+            for (int j = i + 1; j < Math.min(lines.length, i + 6); j++) {
+                Matcher n = LABEL_NAME.matcher(plain[j]);
+                if (n.find()) {
+                    String v = cut(lines[j], plain[j].length() - n.group(2).length());
+                    if (looksLikeName(v)) return clean(v);
+                    if (j + 1 < lines.length && looksLikeName(lines[j + 1])) return clean(lines[j + 1]);
+                    continue;
+                }
+                if (FROM.matcher(plain[j]).find() || TO.matcher(plain[j]).find()) break;
+                if (looksLikeName(lines[j])) return clean(lines[j]);
+            }
+        }
+        return null;
+    }
+
+    private static String cut(String line, int from) { return from >= 0 && from <= line.length() ? line.substring(from).trim() : ""; }
+
+    private static boolean looksLikeName(String s) {
+        if (s == null) return false;
+        String p = PaymentParser.plain(s.trim());
+        if (p.length() < 3 || p.length() > 80 || NOT_NAME.matcher(p).matches()) return false;
+        int letters = 0;
+        for (char c : p.toCharArray()) if (Character.isLetter(c)) letters++;
+        return letters >= 3 && letters >= p.replace(" ", "").length() * 0.6;
+    }
+
+    private static String clean(String s) { return s.replaceAll("^[:\\-–\\s]+|[:\\-–\\s]+$", "").replaceAll("\\s+", " "); }
+
+    private static String date(String all) {
+        Matcher m = DATE_NUM.matcher(all);
+        if (m.find()) return valid(m.group(3), m.group(2), m.group(1));
+        m = DATE_TXT.matcher(all);
+        if (m.find()) return valid(m.group(3), String.valueOf(MONTHS.indexOf(m.group(2)) / 3 + 1), m.group(1));
+        return today();
+    }
+
+    private static String valid(String y, String mo, String d) {
+        try {
+            int yy = Integer.parseInt(y), mm = Integer.parseInt(mo), dd = Integer.parseInt(d);
+            Calendar c = Calendar.getInstance();
+            c.setLenient(false);
+            c.set(yy, mm - 1, dd);
+            c.getTime();
+            if (yy < 2000 || yy > 2100) return today();
+            return String.format(Locale.US, "%04d-%02d-%02d", yy, mm, dd);
+        } catch (Exception e) {
+            return today();
+        }
+    }
+
+    private static String today() { return new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new java.util.Date()); }
+}
