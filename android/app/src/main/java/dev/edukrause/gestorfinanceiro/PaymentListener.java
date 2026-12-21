@@ -48,7 +48,17 @@ public class PaymentListener extends NotificationListenerService {
             if (r == null) return;
             long at = sbn.getPostTime() > 0 ? sbn.getPostTime() : System.currentTimeMillis();
             String date = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(at));
-            if (PaymentStore.add(this, r, pkg, appName(pkg), at, date)) notifyFound(this, r);
+            String id = PaymentStore.add(this, r, pkg, appName(pkg), at, date);
+            if (id == null) return;
+            org.json.JSONObject rule = PaymentRules.find(this, r.kind, r.description);
+            if (rule == null || !rule.optBoolean("auto")) { notifyFound(this, r, null); return; }
+            final Context ctx = getApplicationContext();
+            new Thread(() -> {
+                String desc = rule.optString("description", r.description);
+                int code = PaymentRules.post(r.kind, desc, rule.optString("category"), rule.optString("source"), date, r.cents);
+                if (code == 201 || code == 200) { PaymentStore.remove(ctx, id); notifyFound(ctx, r, desc); }
+                else notifyFound(ctx, r, null);
+            }).start();
         } catch (Exception ignored) {
             // Uma notificação estranha nunca deve derrubar o serviço.
         }
@@ -70,7 +80,7 @@ public class PaymentListener extends NotificationListenerService {
     }
 
     /** Avisa que há um pagamento para confirmar; tocar abre o app com a janela de confirmação. */
-    private static void notifyFound(Context c, PaymentParser.Result r) {
+    private static void notifyFound(Context c, PaymentParser.Result r, String launched) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && nm.getNotificationChannel(CHANNEL) == null) {
@@ -80,13 +90,15 @@ public class PaymentListener extends NotificationListenerService {
         }
         Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent pi = PendingIntent.getActivity(c, 1, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        String title = "income".equals(r.kind) ? "Recebimento detectado" : "Pagamento detectado";
+        String title = launched != null ? ("income".equals(r.kind) ? "Entrada lançada" : "Saída lançada")
+            : "income".equals(r.kind) ? "Recebimento detectado" : "Pagamento detectado";
         Notification.Builder b = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
             ? new Notification.Builder(c, CHANNEL) : new Notification.Builder(c);
         b.setSmallIcon(R.drawable.ic_stat).setColor(0xFF2563EB)
             .setContentTitle(title)
-            .setContentText(money(r.cents) + " · " + r.description + " — toque para lançar")
+            .setContentText(launched != null ? money(r.cents) + " · " + launched
+                : money(r.cents) + " · " + r.description + " — toque para lançar")
             .setContentIntent(pi).setAutoCancel(true);
-        try { nm.notify(7001, b.build()); } catch (SecurityException ignored) { }
+        try { nm.notify(launched != null ? (int) (System.currentTimeMillis() % 100000) + 8000 : 7001, b.build()); } catch (SecurityException ignored) { }
     }
 }

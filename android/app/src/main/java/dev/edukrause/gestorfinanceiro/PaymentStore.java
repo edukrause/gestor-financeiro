@@ -33,8 +33,8 @@ final class PaymentStore {
         try { return new JSONArray(prefs(c).getString(KEY, "[]")); } catch (Exception e) { return new JSONArray(); }
     }
 
-    /** Guarda o pagamento. Responde false se ele já estava guardado (ex.: banco e carteira avisando a mesma compra). */
-    static synchronized boolean add(Context c, PaymentParser.Result r, String pkg, String app, long at, String date) {
+    /** Guarda o pagamento. Responde o id, ou null se ele já estava guardado (ex.: banco e carteira avisando a mesma compra). */
+    static synchronized String add(Context c, PaymentParser.Result r, String pkg, String app, long at, String date) {
         JSONArray list = read(c);
         try {
             for (int i = 0; i < list.length(); i++) {
@@ -45,33 +45,42 @@ final class PaymentStore {
                         o.put("description", r.description).put("pkg", pkg);
                         save(c, list);
                     }
-                    return false;
+                    return null;
                 }
             }
-            JSONObject o = new JSONObject().put("id", Long.toString(at, 36) + Integer.toString((int) (Math.random() * 1296), 36))
+            String id = Long.toString(at, 36) + Integer.toString((int) (Math.random() * 1296), 36);
+            JSONObject o = new JSONObject().put("id", id)
                 .put("kind", r.kind).put("cents", r.cents).put("description", r.description)
                 .put("date", date).put("app", app).put("pkg", pkg).put("at", at);
             list.put(o);
             while (list.length() > MAX) list.remove(0);
             save(c, list);
-            return true;
+            return id;
         } catch (Exception e) {
-            return false;
+            return null;
         }
     }
 
     static synchronized List<Item> all(Context c) {
         JSONArray list = read(c);
         List<Item> out = new ArrayList<>();
-        for (int i = 0; i < list.length(); i++) { JSONObject o = list.optJSONObject(i); if (o != null) out.add(new Item(o)); }
+        for (int i = 0; i < list.length(); i++) {
+            JSONObject o = list.optJSONObject(i);
+            if (o != null && !o.optBoolean("done")) out.add(new Item(o));
+        }
         return out;
     }
 
+    /** Tira da fila. Fica guardado mais alguns minutos só para não repetir o mesmo pagamento avisado por outro app. */
     static synchronized void remove(Context c, String id) {
         JSONArray list = read(c), keep = new JSONArray();
+        long old = System.currentTimeMillis() - 2 * SAME_PAYMENT_MS;
         for (int i = 0; i < list.length(); i++) {
             JSONObject o = list.optJSONObject(i);
-            if (o != null && !o.optString("id").equals(id)) keep.put(o);
+            if (o == null) continue;
+            try { if (o.optString("id").equals(id)) o.put("done", true); } catch (Exception ignored) { }
+            if (o.optBoolean("done") && o.optLong("at") < old) continue;
+            keep.put(o);
         }
         save(c, keep);
     }

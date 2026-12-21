@@ -58,6 +58,8 @@ final class Payments implements SharedPreferences.OnSharedPreferenceChangeListen
 
     /** Página do sistema terminou de carregar (inclusive depois de lançar). */
     void onPageLoaded() {
+        String u = web.getUrl();
+        pageUrl = u == null ? "" : u;
         showing = null;
         if (resumed) { main.removeCallbacks(next); main.postDelayed(next, 800); }
     }
@@ -82,7 +84,23 @@ final class Payments implements SharedPreferences.OnSharedPreferenceChangeListen
         });
     }
 
+    /** Usa a janela do sistema (com categoria e padrões); se o site ainda não tiver, usa a janela simples. */
     private void show(PaymentStore.Item p, int count) {
+        try {
+            JSONObject item = new JSONObject().put("id", p.id).put("kind", p.kind).put("cents", p.cents)
+                .put("description", p.description).put("date", p.date).put("app", p.app).put("at", p.at);
+            showing = p.id;
+            web.evaluateJavascript("window.gfPay?window.gfPay.show(" + item + "," + count + "):false", r -> {
+                if ("true".equals(r)) return;
+                if ("\"busy\"".equals(r)) { showing = null; main.postDelayed(next, 2000); return; }
+                showSimple(p, count);
+            });
+        } catch (Exception e) {
+            showSimple(p, count);
+        }
+    }
+
+    private void showSimple(PaymentStore.Item p, int count) {
         boolean income = "income".equals(p.kind);
         String when = new SimpleDateFormat("dd/MM 'às' HH:mm", new Locale("pt", "BR")).format(new Date(p.at));
         StringBuilder text = new StringBuilder();
@@ -124,6 +142,14 @@ final class Payments implements SharedPreferences.OnSharedPreferenceChangeListen
     }
 
     // ---------- ações ----------
+
+    private void finished(String id, boolean saved) {
+        note = null;
+        PaymentStore.remove(activity, id);
+        showing = null;
+        if (saved) main.postDelayed(web::reload, 300); // atualiza saldo e listas; o próximo aparece depois
+        else main.postDelayed(next, 450);
+    }
 
     private void action(String id, String value) {
         switch (id) {
@@ -192,7 +218,11 @@ final class Payments implements SharedPreferences.OnSharedPreferenceChangeListen
         showNext();
     }
 
+    private volatile String pageUrl = "";
+
     private final class Bridge {
+        private boolean fromSiteNow() { return pageUrl.startsWith(MainActivity.START_URL); }
+
         private boolean fromSite() {
             String url = web.getUrl();
             return url != null && url.startsWith(MainActivity.START_URL);
@@ -203,6 +233,27 @@ final class Payments implements SharedPreferences.OnSharedPreferenceChangeListen
             if (id == null || value != null && value.length() > 500) return;
             main.post(() -> { if (fromSite()) Payments.this.action(id, value); });
         }
+
+        @JavascriptInterface
+        public String rules() { return fromSiteNow() ? PaymentRules.raw(activity) : "[]"; }
+
+        @JavascriptInterface
+        public boolean setRules(String json) { return fromSiteNow() && PaymentRules.save(activity, json); }
+
+        @JavascriptInterface
+        public boolean enabled() { return Payments.this.enabled(); }
+
+        @JavascriptInterface
+        public void enable() { main.post(() -> { if (fromSite()) Payments.this.enable(); }); }
+
+        @JavascriptInterface
+        public void done(String id) { main.post(() -> { if (fromSite()) Payments.this.finished(id, true); }); }
+
+        @JavascriptInterface
+        public void ignore(String id) { main.post(() -> { if (fromSite()) Payments.this.finished(id, false); }); }
+
+        @JavascriptInterface
+        public void later() { main.post(() -> { if (fromSite()) Payments.this.action("later", null); }); }
 
         @JavascriptInterface
         public void result(String id, int status, String error) {
