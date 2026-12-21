@@ -14,7 +14,7 @@ android {
         versionCode versionProps['versionCode'].toInteger()
         versionName versionProps['versionName']
         buildConfigField 'String', 'UPDATE_URL',
-            '"https://github.com/edukrause/gestor-financeiro/releases/latest/download/version.json"'
+            '"https://raw.githubusercontent.com/edukrause/gestor-financeiro/app-updates/version.json"'
     }
     buildFeatures { buildConfig true }
     signingConfigs {

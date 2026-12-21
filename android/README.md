@@ -12,7 +12,8 @@ O app abre o site `https://gestor-financeiro.edukrause.workers.dev` dentro de um
 ## Como a atualização funciona
 
 1. Ao abrir (e a cada 30 minutos de uso), o app lê
-   `https://github.com/edukrause/gestor-financeiro/releases/latest/download/version.json`.
+   `https://raw.githubusercontent.com/edukrause/gestor-financeiro/app-updates/version.json`
+   (branch `app-updates`, que guarda os APKs publicados).
 2. Se `versionCode` for maior que o instalado, aparece o aviso com as novidades.
 3. O APK é baixado e instalado **por cima** do atual. Mesmo pacote e mesma chave de assinatura:
    login, cookies e preferências continuam. Os dados financeiros ficam no banco D1 e nunca saem de lá.
@@ -27,6 +28,10 @@ export KS_PASS='senha-da-chave'
 ./release.sh 1.1.0 "O que mudou"            # opcional
 ./release.sh 1.2.0 "Correção importante" --obrigatoria
 ```
+
+## Link para baixar
+
+Sempre a versão mais nova: https://raw.githubusercontent.com/edukrause/gestor-financeiro/app-updates/gestor-financeiro.apk
 
 ## A chave de assinatura
 
