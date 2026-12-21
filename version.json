@@ -1,7 +1,7 @@
 {
-  "versionCode": 3,
-  "versionName": "1.2.0",
-  "notes": "Nova logo do Gestor Financeiro no ícone do app.",
+  "versionCode": 4,
+  "versionName": "1.3.0",
+  "notes": "Avisos de atualização no mesmo visual do sistema.",
   "minVersionCode": 1,
-  "apkUrl": "https://raw.githubusercontent.com/edukrause/gestor-financeiro/app-updates/apk/gestor-financeiro-1.2.0.apk"
+  "apkUrl": "https://raw.githubusercontent.com/edukrause/gestor-financeiro/app-updates/apk/gestor-financeiro-1.3.0.apk"
 }
