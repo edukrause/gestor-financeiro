@@ -1,7 +1,7 @@
 {
-  "versionCode": 1,
-  "versionName": "1.0.0",
-  "notes": "Primeira versão do app.",
+  "versionCode": 2,
+  "versionName": "1.1.0",
+  "notes": "Barra de carregamento e o app sempre abre a versão mais nova do sistema.",
   "minVersionCode": 1,
-  "apkUrl": "https://raw.githubusercontent.com/edukrause/gestor-financeiro/app-updates/apk/gestor-financeiro-1.0.0.apk"
+  "apkUrl": "https://raw.githubusercontent.com/edukrause/gestor-financeiro/app-updates/apk/gestor-financeiro-1.1.0.apk"
 }
