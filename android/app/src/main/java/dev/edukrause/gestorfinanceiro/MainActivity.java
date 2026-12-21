@@ -1,0 +1,92 @@
+package dev.edukrause.gestorfinanceiro;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.View;
+import android.webkit.CookieManager;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+public class MainActivity extends Activity {
+    private static final String HOST = "gestor-financeiro.edukrause.workers.dev";
+    private static final String START_URL = "https://" + HOST + "/";
+    private static final int FILE_REQUEST = 1;
+    private WebView web;
+    private ValueCallback<Uri[]> fileCallback;
+    private Updater updater;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        web = new WebView(this);
+        setContentView(web);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        CookieManager.getInstance().setAcceptCookie(true);
+
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
+                Uri uri = req.getUrl();
+                if ("https".equals(uri.getScheme()) && HOST.equals(uri.getHost())) return false;
+                try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); } catch (Exception ignored) { }
+                return true;
+            }
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
+                if (req.isForMainFrame()) {
+                    view.loadData("<html><body style='font-family:sans-serif;text-align:center;padding:40px'>"
+                        + "<h2>Sem conexão</h2><p>Verifique a internet e toque para tentar de novo.</p>"
+                        + "<button onclick=\"location.href='" + START_URL + "'\" style='padding:12px 24px;font-size:16px'>Tentar de novo</button>"
+                        + "</body></html>", "text/html; charset=utf-8", "UTF-8");
+                }
+            }
+            @Override
+            public void onPageFinished(WebView view, String url) { CookieManager.getInstance().flush(); }
+        });
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> cb, FileChooserParams params) {
+                if (fileCallback != null) fileCallback.onReceiveValue(null);
+                fileCallback = cb;
+                try { startActivityForResult(params.createIntent(), FILE_REQUEST); }
+                catch (Exception e) { fileCallback = null; return false; }
+                return true;
+            }
+        });
+        if (state != null) web.restoreState(state); else web.loadUrl(START_URL);
+        updater = new Updater(this);
+    }
+
+    @Override
+    protected void onActivityResult(int code, int result, Intent data) {
+        if (code == FILE_REQUEST && fileCallback != null) {
+            fileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
+            fileCallback = null;
+        } else super.onActivityResult(code, result, data);
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
+
+    @Override
+    protected void onResume() { super.onResume(); updater.checkIfDue(); }
+
+    @Override
+    protected void onPause() { super.onPause(); CookieManager.getInstance().flush(); }
+
+    @Override
+    public void onBackPressed() { if (web.canGoBack()) web.goBack(); else super.onBackPressed(); }
+}
