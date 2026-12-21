@@ -52,11 +52,11 @@ final class PaymentRules {
     }
 
     /** Lança direto no sistema usando o login do app. Responde o código HTTP (0 = sem conexão). */
-    static int post(String kind, String description, String category, String source, String date, long cents) {
+    static int post(String kind, String description, String origin, String category, String source, String date, long cents) {
         try {
             String cookie = CookieManager.getInstance().getCookie(MainActivity.START_URL);
             if (cookie == null || cookie.isEmpty()) return 401;
-            JSONObject body = new JSONObject().put("kind", kind).put("description", description).put("date", date)
+            JSONObject body = new JSONObject().put("kind", kind).put("description", description).put("origin", origin).put("date", date)
                 .put("amount", cents / 100.0).put("fixed", false).put("category", category)
                 .put("source", "meal_allowance".equals(source) ? "meal_allowance" : "cash");
             HttpURLConnection h = (HttpURLConnection) new URL(MainActivity.START_URL + "api/transactions").openConnection();

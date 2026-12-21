@@ -55,7 +55,7 @@ public class PaymentListener extends NotificationListenerService {
             final Context ctx = getApplicationContext();
             new Thread(() -> {
                 String desc = rule.optString("description", r.description);
-                int code = PaymentRules.post(r.kind, desc, rule.optString("category"), rule.optString("source"), date, r.cents);
+                int code = PaymentRules.post(r.kind, desc, rule.optString("origin", r.description), rule.optString("category"), rule.optString("source"), date, r.cents);
                 if (code == 201 || code == 200) { PaymentStore.remove(ctx, id); notifyFound(ctx, r, desc); }
                 else notifyFound(ctx, r, null);
             }).start();
