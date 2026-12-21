@@ -10,7 +10,8 @@ versão foi montada a partir do que estava publicado.
 - `deploy/newfiles/`: telas atualizadas (com o filtro de período do Relatório).
 - `deploy/worker/index.js`: servidor (API e login) como estava publicado.
 - `deploy/worker/wrapper.js`: entrega as telas atualizadas no lugar das antigas.
-- `deploy/patch_report.py` e `deploy/period.css`: a alteração do Relatório, aplicada sobre o arquivo publicado.
+- `deploy/patch_report.py` e `deploy/period.css`: filtro de período do Relatório, aplicado sobre o arquivo publicado.
+- `deploy/picker.js` e `deploy/picker.css`: campos de seleção abrem a janela "Selecionar ..." do sistema.
 - `deploy/schema.sql`: estrutura atual do banco D1 (sem dados).
 - `fonte-recuperada/`: código-fonte original do servidor (TypeScript), recuperado do Cloudflare.
 

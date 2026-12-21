@@ -13,8 +13,8 @@ const SECURITY = {
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
 }
 const FILES = {
-  '/assets/index-febed33f.js': [appJs, 'text/javascript; charset=utf-8'],
-  '/assets/index-7eab94c5.css': [appCss, 'text/css; charset=utf-8'],
+  '/assets/index-f5a0fa9c.js': [appJs, 'text/javascript; charset=utf-8'],
+  '/assets/index-804b9e2c.css': [appCss, 'text/css; charset=utf-8'],
 }
 
 function wrapAssets(assets) {
@@ -27,7 +27,11 @@ function wrapAssets(assets) {
           headers: { ...SECURITY, 'Content-Type': file[1], 'Cache-Control': 'public, max-age=31536000, immutable' },
         })
       }
-      const response = await assets.fetch(request)
+      // Sem cabeçalhos condicionais: senão o aparelho recebe 304 e continua com a página antiga guardada.
+      const plain = new Request(request)
+      plain.headers.delete('If-None-Match')
+      plain.headers.delete('If-Modified-Since')
+      const response = await assets.fetch(plain)
       if (!(response.headers.get('Content-Type') || '').startsWith('text/html') || response.status !== 200) return response
       const headers = new Headers(response.headers)
       headers.delete('Content-Length')
