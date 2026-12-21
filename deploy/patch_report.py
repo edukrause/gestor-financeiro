@@ -81,5 +81,16 @@ function Ur(gfProps){let{month:e,allTransactions:all=[],onMonthChange:r}=gfProps
 '''.replace('\n', '')
 anchor = 'function Wr(){return(0,P.jsxs)(`footer`'
 rep(anchor, NEW + anchor)
+
+# ---- campo Origem (de onde veio o lançamento) ----
+rep("description:String(t.get(`description`)),category:String(t.get(`category`)??``),date:String(t.get(`date`))",
+    "description:String(t.get(`description`)),origin:String(t.get(`origin`)??``).trim(),category:String(t.get(`category`)??``),date:String(t.get(`date`))")
+rep("(0,P.jsx)(`input`,{name:`description`,required:!0,maxLength:120,defaultValue:e?.description??i})]}),",
+    "(0,P.jsx)(`input`,{name:`description`,required:!0,maxLength:120,defaultValue:e?.description??i})]}),(0,P.jsxs)(`label`,{children:[(0,P.jsx)(F,{children:`Origem`}),(0,P.jsx)(`input`,{name:`origin`,maxLength:120,placeholder:`De onde veio (ex.: nome de quem pagou)`,defaultValue:e?.origin??``})]}),")
+rep("children:e.description}),e.source===`meal_allowance`&&(0,P.jsx)(`small`,{className:`transaction-source`,children:`Vale-alimentação`})]})",
+    "children:e.description}),e.origin&&(0,P.jsx)(`small`,{className:`transaction-source transaction-origin`,children:e.origin}),e.source===`meal_allowance`&&(0,P.jsx)(`small`,{className:`transaction-source`,children:`Vale-alimentação`})]})")
+rep("(0,P.jsxs)(`div`,{children:[(0,P.jsx)(`dt`,{children:`Categoria`}),(0,P.jsx)(`dd`,{children:c.category||`Sem categoria`})]}),",
+    "c.origin&&(0,P.jsxs)(`div`,{children:[(0,P.jsx)(`dt`,{children:`Origem`}),(0,P.jsx)(`dd`,{children:c.origin})]}),(0,P.jsxs)(`div`,{children:[(0,P.jsx)(`dt`,{children:`Categoria`}),(0,P.jsx)(`dd`,{children:c.category||`Sem categoria`})]}),")
+rep("(mr(e.description).includes(i)||mr(e.category||`Sem categoria`).includes(i))","(mr(e.description).includes(i)||mr(e.origin||``).includes(i)||mr(e.category||`Sem categoria`).includes(i))")
 open(dst, 'w', encoding='utf-8').write(s)
 print('ok', len(s))

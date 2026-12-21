@@ -131,3 +131,6 @@ BEGIN
   SELECT user_id, 'expense', 'Aporte em ' || name, 'Investimentos', NEW.date, NEW.amount_cents, 0, 'cash', NEW.id
   FROM investments WHERE id = NEW.investment_id;
 END;
+
+-- 2026-12-21: campo Origem dos lançamentos (usado pelo worker/wrapper.js)
+ALTER TABLE transactions ADD COLUMN origin TEXT NOT NULL DEFAULT '';
