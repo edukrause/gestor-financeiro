@@ -1,7 +1,7 @@
 {
-  "versionCode": 7,
-  "versionName": "1.5.1",
-  "notes": "Novo: padrões de lançamento e campo Origem. Ao confirmar um pagamento, descrição, origem e categoria ficam salvas para aquele nome. Para editar: menu ⋯ > Lançamento automático.",
+  "versionCode": 8,
+  "versionName": "1.6.0",
+  "notes": "Novo: lançar pelo comprovante. Depois de um Pix, toque em Compartilhar comprovante e escolha Gestor Financeiro.",
   "minVersionCode": 1,
-  "apkUrl": "https://raw.githubusercontent.com/edukrause/gestor-financeiro/app-updates/apk/gestor-financeiro-1.5.1.apk"
+  "apkUrl": "https://raw.githubusercontent.com/edukrause/gestor-financeiro/app-updates/apk/gestor-financeiro-1.6.0.apk"
 }
