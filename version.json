@@ -1,7 +1,7 @@
 {
-  "versionCode": 5,
-  "versionName": "1.4.0",
-  "notes": "Novo: lança pagamentos sozinho. Ao pagar ou receber (Pix, cartão ou por aproximação), o app mostra o valor e você só confirma.",
+  "versionCode": 6,
+  "versionName": "1.5.0",
+  "notes": "Novo: padrões de lançamento. Ao confirmar um pagamento, a descrição e a categoria ficam salvas para aquele nome, e você pode deixar lançar sozinho. Para editar: menu ⋯ > Lançamento automático.",
   "minVersionCode": 1,
-  "apkUrl": "https://raw.githubusercontent.com/edukrause/gestor-financeiro/app-updates/apk/gestor-financeiro-1.4.0.apk"
+  "apkUrl": "https://raw.githubusercontent.com/edukrause/gestor-financeiro/app-updates/apk/gestor-financeiro-1.5.0.apk"
 }
