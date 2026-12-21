@@ -20,11 +20,12 @@ import android.content.SharedPreferences;
 
 public class MainActivity extends Activity {
     private static final String HOST = "gestor-financeiro.edukrause.workers.dev";
-    private static final String START_URL = "https://" + HOST + "/";
+    static final String START_URL = "https://" + HOST + "/";
     private static final int FILE_REQUEST = 1;
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
     private Updater updater;
+    private Payments payments;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -69,7 +70,10 @@ public class MainActivity extends Activity {
                 }
             }
             @Override
-            public void onPageFinished(WebView view, String url) { CookieManager.getInstance().flush(); }
+            public void onPageFinished(WebView view, String url) {
+                CookieManager.getInstance().flush();
+                if (payments != null) payments.onPageLoaded();
+            }
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -88,6 +92,7 @@ public class MainActivity extends Activity {
         });
         if (state != null) web.restoreState(state); else web.loadUrl(START_URL);
         updater = new Updater(this, web);
+        payments = new Payments(this, web);
     }
 
     @Override
@@ -102,10 +107,10 @@ public class MainActivity extends Activity {
     protected void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
 
     @Override
-    protected void onResume() { super.onResume(); updater.checkIfDue(); }
+    protected void onResume() { super.onResume(); updater.checkIfDue(); payments.onResume(); }
 
     @Override
-    protected void onPause() { super.onPause(); CookieManager.getInstance().flush(); }
+    protected void onPause() { super.onPause(); payments.onPause(); CookieManager.getInstance().flush(); }
 
     @Override
     public void onBackPressed() { if (web.canGoBack()) web.goBack(); else super.onBackPressed(); }

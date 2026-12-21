@@ -1,0 +1,213 @@
+package dev.edukrause.gestorfinanceiro;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.ComponentName;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebView;
+
+import org.json.JSONObject;
+
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+
+/** Mostra os pagamentos detectados, um por vez, para o usuário lançar ou ignorar. */
+final class Payments implements SharedPreferences.OnSharedPreferenceChangeListener {
+    private static final String BRIDGE = "GFPayments";
+    private static final long ASK_AGAIN_MS = 3L * 24 * 60 * 60 * 1000;
+
+    private final Activity activity;
+    private final WebView web;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private String showing;      // id do pagamento na janela
+    private boolean saving, prompting, resumed;
+    private String note;         // aviso exibido acima do pagamento (ex.: erro ao lançar)
+
+    Payments(Activity activity, WebView web) {
+        this.activity = activity;
+        this.web = web;
+        web.addJavascriptInterface(new Bridge(), BRIDGE);
+    }
+
+    boolean enabled() {
+        String flat = Settings.Secure.getString(activity.getContentResolver(), "enabled_notification_listeners");
+        return flat != null && flat.contains(new ComponentName(activity, PaymentListener.class).flattenToString());
+    }
+
+    void onResume() {
+        resumed = true;
+        PaymentStore.prefs(activity).registerOnSharedPreferenceChangeListener(this);
+        main.removeCallbacks(next);
+        main.postDelayed(next, 1200);
+    }
+
+    void onPause() {
+        resumed = false;
+        PaymentStore.prefs(activity).unregisterOnSharedPreferenceChangeListener(this);
+        main.removeCallbacks(next);
+    }
+
+    /** Página do sistema terminou de carregar (inclusive depois de lançar). */
+    void onPageLoaded() {
+        showing = null;
+        if (resumed) { main.removeCallbacks(next); main.postDelayed(next, 800); }
+    }
+
+    @Override
+    public void onSharedPreferenceChanged(SharedPreferences p, String key) {
+        if (PaymentStore.KEY.equals(key) && showing == null && resumed) { main.removeCallbacks(next); main.postDelayed(next, 500); }
+    }
+
+    private final Runnable next = this::showNext;
+
+    private void showNext() {
+        if (!resumed || activity.isFinishing() || saving || prompting) return;
+        String url = web.getUrl();
+        if (url == null || !url.startsWith(MainActivity.START_URL)) return;
+        WebDialog.busy(web, BRIDGE, busy -> {
+            if (busy) { main.postDelayed(next, 2000); return; }
+            if (!enabled()) { maybeAskToEnable(); return; }
+            List<PaymentStore.Item> items = PaymentStore.all(activity);
+            if (items.isEmpty()) { if (showing != null) { WebDialog.close(web, BRIDGE); showing = null; } return; }
+            show(items.get(0), items.size());
+        });
+    }
+
+    private void show(PaymentStore.Item p, int count) {
+        boolean income = "income".equals(p.kind);
+        String when = new SimpleDateFormat("dd/MM 'às' HH:mm", new Locale("pt", "BR")).format(new Date(p.at));
+        StringBuilder text = new StringBuilder();
+        if (note != null) text.append(note).append("\n\n");
+        text.append(income ? "Entrada de " : "Saída de ").append(PaymentListener.money(p.cents)).append("\n")
+            .append(when).append(p.app.isEmpty() ? "" : " · " + p.app);
+        if (count > 1) text.append("\n\n").append(count - 1).append(count == 2 ? " outro aguardando" : " outros aguardando");
+        showing = p.id;
+        WebDialog.show(web, BRIDGE, "pay-" + p.id, income ? "Recebimento detectado" : "Pagamento detectado", text.toString(), null,
+            new String[]{"Descrição", p.description},
+            new String[][]{{"ignore", "Ignorar", ""}, {"save", "Lançar", "main"}}, "later", null);
+    }
+
+    // ---------- ativar a leitura das notificações ----------
+
+    private void maybeAskToEnable() {
+        SharedPreferences prefs = PaymentStore.prefs(activity);
+        if (System.currentTimeMillis() - prefs.getLong("askedAt", 0) < ASK_AGAIN_MS) return;
+        prompting = true;
+        String text = "O app pode ler os avisos do seu banco e da carteira digital (Pix, compras no cartão e pagamentos por aproximação) "
+            + "e sugerir o lançamento. Nada é lançado sem você confirmar.\n\n"
+            + "Na próxima tela, ative o Gestor Financeiro.\n"
+            + "Se o Android disser que a configuração é restrita: abra Configurações > Apps > Gestor Financeiro, "
+            + "toque em ⋮ (canto de cima) > Permitir configurações restritas, e tente de novo.";
+        WebDialog.show(web, BRIDGE, "enable", "Lançar pagamentos automaticamente?", text, null, null,
+            new String[][]{{"notnow", "Agora não", ""}, {"enable", "Ativar", "main"}}, "notnow", ok -> { if (!ok) prompting = false; });
+    }
+
+    private void enable() {
+        PaymentStore.prefs(activity).edit().putLong("askedAt", System.currentTimeMillis()).apply();
+        prompting = false;
+        WebDialog.close(web, BRIDGE);
+        if (Build.VERSION.SDK_INT >= 33
+            && activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            activity.requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 41);
+        }
+        try { activity.startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); }
+        catch (Exception e) { activity.startActivity(new Intent(Settings.ACTION_SETTINGS)); }
+    }
+
+    // ---------- ações ----------
+
+    private void action(String id, String value) {
+        switch (id) {
+            case "enable": enable(); break;
+            case "notnow":
+                PaymentStore.prefs(activity).edit().putLong("askedAt", System.currentTimeMillis()).apply();
+                prompting = false;
+                WebDialog.close(web, BRIDGE);
+                break;
+            case "later":
+                note = null;
+                WebDialog.close(web, BRIDGE);
+                showing = null;
+                resumed = false; // volta a perguntar na próxima vez que o app abrir
+                break;
+            case "ignore":
+                if (showing == null) return;
+                note = null;
+                PaymentStore.remove(activity, showing);
+                WebDialog.close(web, BRIDGE);
+                showing = null;
+                main.postDelayed(next, 450);
+                break;
+            case "save": save(value); break;
+            default: break;
+        }
+    }
+
+    private void save(String value) {
+        if (showing == null || saving) return;
+        PaymentStore.Item p = null;
+        for (PaymentStore.Item i : PaymentStore.all(activity)) if (i.id.equals(showing)) p = i;
+        if (p == null) { showing = null; WebDialog.close(web, BRIDGE); return; }
+        String description = value == null ? "" : value.trim().replaceAll("\\s+", " ");
+        if (description.isEmpty()) description = p.description;
+        if (description.length() > 120) description = description.substring(0, 120);
+        try {
+            JSONObject body = new JSONObject().put("kind", p.kind).put("description", description).put("date", p.date)
+                .put("amount", p.cents / 100.0).put("fixed", false).put("category", "").put("source", "cash");
+            saving = true;
+            String js = "fetch('/api/transactions',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:"
+                + JSONObject.quote(body.toString()) + "}).then(function(r){return r.json().catch(function(){return {}}).then(function(j){"
+                + BRIDGE + ".result(" + JSONObject.quote(p.id) + ",r.status,j&&j.error||'')})})"
+                + ".catch(function(){" + BRIDGE + ".result(" + JSONObject.quote(p.id) + ",0,'')})";
+            web.evaluateJavascript(js, null);
+        } catch (Exception e) {
+            saving = false;
+        }
+    }
+
+    private void result(String id, int status, String error) {
+        saving = false;
+        if (status == 201 || status == 200) {
+            note = null;
+            PaymentStore.remove(activity, id);
+            WebDialog.close(web, BRIDGE);
+            showing = null;
+            main.postDelayed(web::reload, 300); // atualiza saldo e listas; o próximo pagamento aparece depois
+            return;
+        }
+        note = status == 401 ? "Entre no sistema e tente de novo."
+            : status == 0 ? "Sem conexão. Tente de novo."
+            : (error.isEmpty() ? "Não foi possível lançar." : error);
+        if (status == 401) { WebDialog.close(web, BRIDGE); showing = null; return; }
+        showing = null;
+        showNext();
+    }
+
+    private final class Bridge {
+        private boolean fromSite() {
+            String url = web.getUrl();
+            return url != null && url.startsWith(MainActivity.START_URL);
+        }
+
+        @JavascriptInterface
+        public void action(String id, String value) {
+            if (id == null || value != null && value.length() > 500) return;
+            main.post(() -> { if (fromSite()) Payments.this.action(id, value); });
+        }
+
+        @JavascriptInterface
+        public void result(String id, int status, String error) {
+            String msg = error == null ? "" : error.length() > 200 ? error.substring(0, 200) : error;
+            main.post(() -> { if (fromSite()) Payments.this.result(id, status, msg); });
+        }
+    }
+}

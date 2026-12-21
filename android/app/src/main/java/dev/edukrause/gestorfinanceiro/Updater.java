@@ -16,7 +16,6 @@ import android.webkit.WebView;
 
 import androidx.core.content.FileProvider;
 
-import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
@@ -38,28 +37,6 @@ import java.net.URL;
  */
 final class Updater {
     private static final long CHECK_INTERVAL_MS = 5 * 60 * 1000L;
-
-    /** Cria/atualiza a janela no padrão do sistema. Recebe {id,title,text,progress,buttons:[{id,label,main}],cancel}. */
-    private static final String JS_HELPER =
-        "(function(){if(window.__gfUpd)return;var d=null;"
-        + "function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}"
-        + "function close(){if(!d)return;var x=d;d=null;x.classList.add('modal-leaving');"
-        + "var done=function(){try{x.close()}catch(e){}x.remove()};x.addEventListener('animationend',done,{once:true});setTimeout(done,260)}"
-        + "window.__gfUpd={ready:function(){return !!document.getElementById('root')&&getComputedStyle(document.documentElement).getPropertyValue('--surface').trim()!==''},"
-        + "open:function(c){if(d&&d.dataset.id===c.id){this.update(c);return}if(d){try{d.close()}catch(e){}d.remove();d=null}"
-        + "d=el('dialog','app-dialog modal-motion');d.style.outline='none';d.dataset.id=c.id;d.setAttribute('aria-labelledby','gf-upd-title');"
-        + "var h=el('h2',null,c.title);h.id='gf-upd-title';d.appendChild(h);"
-        + "var p=el('p','gf-upd-text');p.style.whiteSpace='pre-line';p.style.color='var(--muted)';p.style.margin='10px 0 0';d.appendChild(p);"
-        + "var g=el('progress');g.max=100;g.style.marginTop='16px';d.appendChild(g);"
-        + "var a=el('div','form-actions');a.style.marginTop='20px';d.appendChild(a);"
-        + "d.addEventListener('cancel',function(e){e.preventDefault();if(d&&d.dataset.cancel)GFUpdater.action(d.dataset.cancel)});"
-        + "document.body.appendChild(d);this.update(c);d.showModal()},"
-        + "update:function(c){if(!d)return;d.querySelector('h2').textContent=c.title;d.querySelector('.gf-upd-text').textContent=c.text||'';"
-        + "var g=d.querySelector('progress');if(c.progress==null)g.style.display='none';else{g.style.display='';if(c.progress<0)g.removeAttribute('value');else g.value=c.progress}"
-        + "d.dataset.cancel=c.cancel||'';var a=d.querySelector('.form-actions');a.replaceChildren();a.style.display=c.buttons.length?'':'none';"
-        + "c.buttons.forEach(function(b){var x=el('button','header-button'+(b.main?' button-main':''),b.label);x.type='button';"
-        + "x.onclick=function(){GFUpdater.action(b.id)};a.appendChild(x)})},"
-        + "close:close}})();";
 
     private final Activity activity;
     private final WebView web;
@@ -132,17 +109,8 @@ final class Updater {
 
     /** Abre a janela no padrão do sistema; sem a página carregada, usa a janela do Android. */
     private void show(String id, String title, String text, Integer progress, String[][] buttons, String cancel) {
-        try {
-            JSONObject c = new JSONObject().put("id", id).put("title", title).put("text", text)
-                .put("progress", progress == null ? JSONObject.NULL : progress).put("cancel", cancel == null ? "" : cancel);
-            JSONArray bs = new JSONArray();
-            for (String[] b : buttons) bs.put(new JSONObject().put("id", b[0]).put("label", b[1]).put("main", "main".equals(b[2])));
-            c.put("buttons", bs);
-            String js = JS_HELPER + "window.__gfUpd.ready()?(window.__gfUpd.open(" + c + "),true):false";
-            web.evaluateJavascript(js, ok -> { if (!"true".equals(ok)) native_(id, title, text, buttons, cancel); });
-        } catch (Exception e) {
-            native_(id, title, text, buttons, cancel);
-        }
+        WebDialog.show(web, "GFUpdater", id, title, text, progress, null, buttons, cancel,
+            ok -> { if (!ok) native_(id, title, text, buttons, cancel); });
     }
 
     private AlertDialog nativeDialog;
@@ -160,7 +128,7 @@ final class Updater {
     }
 
     private void closeDialog() {
-        web.evaluateJavascript("window.__gfUpd&&window.__gfUpd.close()", null);
+        WebDialog.close(web, "GFUpdater");
         if (nativeDialog != null) { nativeDialog.dismiss(); nativeDialog = null; }
     }
 
@@ -182,7 +150,7 @@ final class Updater {
             java.util.Arrays.asList("update", "later", "close", "exit", "permission"));
 
         @JavascriptInterface
-        public void action(String id) {
+        public void action(String id, String value) {
             if (id == null || !allowed.contains(id)) return;
             main.post(() -> {
                 String url = web.getUrl();
