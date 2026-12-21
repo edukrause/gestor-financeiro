@@ -14,6 +14,9 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.ProgressBar;
+import android.content.SharedPreferences;
 
 public class MainActivity extends Activity {
     private static final String HOST = "gestor-financeiro.edukrause.workers.dev";
@@ -27,7 +30,19 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         web = new WebView(this);
-        setContentView(web);
+        ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(100);
+        bar.setProgressTintList(android.content.res.ColorStateList.valueOf(0xFF2563EB));
+        FrameLayout root = new FrameLayout(this);
+        root.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        root.addView(bar, new FrameLayout.LayoutParams(-1, (int) (4 * getResources().getDisplayMetrics().density)));
+        setContentView(root);
+        // Depois de uma atualização do app, descarta páginas guardadas para carregar a versão mais nova do sistema.
+        SharedPreferences prefs = getSharedPreferences("app", MODE_PRIVATE);
+        if (prefs.getInt("versionCode", 0) != BuildConfig.VERSION_CODE) {
+            web.clearCache(true);
+            prefs.edit().putInt("versionCode", BuildConfig.VERSION_CODE).apply();
+        }
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -57,6 +72,11 @@ public class MainActivity extends Activity {
             public void onPageFinished(WebView view, String url) { CookieManager.getInstance().flush(); }
         });
         web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onProgressChanged(WebView view, int progress) {
+                bar.setProgress(progress);
+                bar.setVisibility(progress >= 100 ? View.GONE : View.VISIBLE);
+            }
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> cb, FileChooserParams params) {
                 if (fileCallback != null) fileCallback.onReceiveValue(null);
