@@ -15,3 +15,5 @@
 .period-select{display:grid;gap:4px;font:600 11px var(--font);letter-spacing:.6px;text-transform:uppercase;color:var(--muted)}
 .period-select select{min-width:220px;min-height:44px;padding:8px 12px;text-transform:none;letter-spacing:0}
 @media (width<480px){.period-row,.period-select,.period-select select{width:100%}}
+.brand-icon,:root:has(.app[data-theme=dark]) .brand-icon{background:linear-gradient(135deg,#3b82f6,#1d4ed8);border-color:transparent;box-shadow:0 4px 10px -4px #2563eb99,inset 0 1px 0 #ffffff33}
+.brand-icon svg{display:block;width:22px;height:22px}

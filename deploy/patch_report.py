@@ -27,6 +27,8 @@ rep('children:`Entradas e saídas por semana`', 'children:`Entradas e saídas po
 rep('buckets:gfBuckets,word:gfW=`mês`}){', 'buckets:gfBuckets,word:gfW=`mês`,unit:gfUnit=`semana`}){')
 rep('`Nenhuma despesa neste mês.`', '`Nenhuma despesa neste ${gfW}.`', 2)
 
+rep('className:`brand-icon`,"aria-hidden":`true`,children:`GF`', 'className:`brand-icon`,"aria-hidden":`true`,children:(0,P.jsxs)(`svg`,{viewBox:`0 0 24 24`,width:22,height:22,fill:`none`,focusable:`false`,children:[(0,P.jsx)(`rect`,{x:4,y:14.2,width:3.6,height:5.8,rx:1.3,fill:`#fff`,fillOpacity:.55}),(0,P.jsx)(`rect`,{x:10.2,y:11,width:3.6,height:9,rx:1.3,fill:`#fff`,fillOpacity:.8}),(0,P.jsx)(`rect`,{x:16.4,y:8.6,width:3.6,height:11.4,rx:1.3,fill:`#fff`,fillOpacity:1}),(0,P.jsx)(`path`,{d:`M3.6 10.4 9.2 5.8l3.4 2.6 5.4-4.4`,stroke:`#fff`,strokeWidth:1.8,strokeLinecap:`round`,strokeLinejoin:`round`}),(0,P.jsx)(`path`,{d:`M15.2 3.4h3.2v3.2`,stroke:`#fff`,strokeWidth:1.8,strokeLinecap:`round`,strokeLinejoin:`round`})]})')
+
 # 3) Novo Relatório: escolhe o período e calcula tudo a partir dele.
 NEW = r'''
 var gfPresets=[[`month`,`Por mês`],[`7d`,`Últimos 7 dias`],[`30d`,`Últimos 30 dias`],[`90d`,`Últimos 3 meses`],[`year`,`Este ano`],[`lastyear`,`Ano passado`],[`all`,`Tudo`],[`custom`,`Personalizado`]];
