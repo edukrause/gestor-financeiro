@@ -1,7 +1,7 @@
 {
-  "versionCode": 6,
-  "versionName": "1.5.0",
-  "notes": "Novo: padrões de lançamento. Ao confirmar um pagamento, a descrição e a categoria ficam salvas para aquele nome, e você pode deixar lançar sozinho. Para editar: menu ⋯ > Lançamento automático.",
+  "versionCode": 7,
+  "versionName": "1.5.1",
+  "notes": "Novo: padrões de lançamento e campo Origem. Ao confirmar um pagamento, descrição, origem e categoria ficam salvas para aquele nome. Para editar: menu ⋯ > Lançamento automático.",
   "minVersionCode": 1,
-  "apkUrl": "https://raw.githubusercontent.com/edukrause/gestor-financeiro/app-updates/apk/gestor-financeiro-1.5.0.apk"
+  "apkUrl": "https://raw.githubusercontent.com/edukrause/gestor-financeiro/app-updates/apk/gestor-financeiro-1.5.1.apk"
 }
