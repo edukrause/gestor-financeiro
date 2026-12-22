@@ -114,7 +114,8 @@ final class Payments implements SharedPreferences.OnSharedPreferenceChangeListen
     private void show(PaymentStore.Item p, int count) {
         try {
             JSONObject item = new JSONObject().put("id", p.id).put("kind", p.kind).put("cents", p.cents)
-                .put("description", p.description).put("date", p.date).put("app", p.app).put("at", p.at);
+                .put("description", p.description).put("date", p.date).put("app", p.app).put("at", p.at)
+                .put("note", p.note).put("unsure", p.unsure);
             showing = p.id;
             web.evaluateJavascript("window.gfPay?window.gfPay.show(" + item + "," + count + "):false", r -> {
                 if ("true".equals(r)) return;
@@ -265,6 +266,15 @@ final class Payments implements SharedPreferences.OnSharedPreferenceChangeListen
 
         @JavascriptInterface
         public boolean setRules(String json) { return fromSiteNow() && PaymentRules.save(activity, json); }
+
+        @JavascriptInterface
+        public String missed() { return fromSiteNow() ? PaymentStore.missed(activity) : "[]"; }
+
+        @JavascriptInterface
+        public boolean launchMissed(int index) { return fromSiteNow() && PaymentStore.launchMissed(activity, index); }
+
+        @JavascriptInterface
+        public void clearMissed() { if (fromSiteNow()) PaymentStore.clearMissed(activity); }
 
         @JavascriptInterface
         public boolean enabled() { return Payments.this.enabled(); }

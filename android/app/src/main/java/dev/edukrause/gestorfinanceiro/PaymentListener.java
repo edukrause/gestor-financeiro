@@ -45,10 +45,13 @@ public class PaymentListener extends NotificationListenerService {
             String text = str(e.getCharSequence(Notification.EXTRA_BIG_TEXT));
             if (text.isEmpty()) text = str(e.getCharSequence(Notification.EXTRA_TEXT));
             PaymentParser.Result r = PaymentParser.parse(pkg, title, text);
-            if (r == null) return;
+            if (r == null) {
+                if (PaymentParser.spaces(title + " " + text).contains("R$")) addMissedSafe(pkg, title, text);
+                return;
+            }
             long at = sbn.getPostTime() > 0 ? sbn.getPostTime() : System.currentTimeMillis();
             String date = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(at));
-            String id = PaymentStore.add(this, r, pkg, appName(pkg), at, date);
+            String id = PaymentStore.add(this, r, pkg, appName(pkg), at, date, (title + "\n" + text).trim());
             if (id == null) return;
             org.json.JSONObject rule = PaymentRules.find(this, r.kind, r.description);
             if (rule == null || !rule.optBoolean("auto")) { notifyFound(this, r, null); return; }
@@ -62,6 +65,10 @@ public class PaymentListener extends NotificationListenerService {
         } catch (Exception ignored) {
             // Uma notificação estranha nunca deve derrubar o serviço.
         }
+    }
+
+    private void addMissedSafe(String pkg, String title, String text) {
+        PaymentStore.addMissed(this, pkg, appName(pkg), title, text, System.currentTimeMillis());
     }
 
     private static String str(CharSequence s) { return s == null ? "" : s.toString().trim(); }
