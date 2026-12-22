@@ -13,7 +13,7 @@ const SECURITY = {
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
 }
 const FILES = {
-  '/assets/index-cc0fd47e.js': [appJs, 'text/javascript; charset=utf-8'],
+  '/assets/index-5d2c8333.js': [appJs, 'text/javascript; charset=utf-8'],
   '/assets/index-480e66c8.css': [appCss, 'text/css; charset=utf-8'],
 }
 

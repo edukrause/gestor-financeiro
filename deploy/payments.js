@@ -90,18 +90,21 @@
     var rule = findRule(item), income = item.kind === 'income';
     var d = open('pay');
     d.dataset.id = item.id;
-    title(d, income ? 'Recebimento detectado' : 'Pagamento detectado');
+    title(d, item.unsure ? 'Aviso com valor' : income ? 'Recebimento detectado' : 'Pagamento detectado');
     var when = new Date(item.at);
     var info = (income ? '+' : '−') + money(item.cents) + ' · ' + when.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
       + ' às ' + when.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + (item.app ? ' · ' + item.app : '');
+    if (item.unsure) { var warn = muted(d, 'Confira: o aviso tem um valor, mas não tenho certeza se é um pagamento.'); warn.style.color = 'var(--ink)'; }
+    if (item.note) { var nt = muted(d, '“' + item.note.replace(/\s*\n\s*/g, ' — ') + '”'); nt.style.fontSize = '.9em'; }
     muted(d, info + (count > 1 ? '\n' + (count - 1) + (count === 2 ? ' outro aguardando' : ' outros aguardando') : ''));
     var f = formIn(d);
+    var kindSel = field(f, 'Tipo', select([['expense', 'Saída'], ['income', 'Entrada']], item.kind));
     var orig = field(f, 'Origem', input(rule && rule.origin ? rule.origin : item.description));
     var desc = field(f, 'Descrição', input(''));
     desc.placeholder = 'O que foi? Ex.: almoço, aluguel';
     var cat = field(f, 'Categoria', categorySelect(categories || [], rule ? rule.category : ''));
     var wal = field(f, 'Carteira', walletSelect(rule ? rule.source : 'cash'));
-    var remember = check(f, rule ? 'Atualizar a origem cadastrada' : 'Cadastrar esta origem com a categoria', !rule);
+    var remember = check(f, rule ? 'Atualizar a origem cadastrada' : 'Cadastrar esta origem com a categoria', !rule && !item.unsure);
     var err = errorIn(f);
     loadCategories().then(function (list) {
       if (mode !== 'pay' || d.dataset.id !== item.id) return;
@@ -118,7 +121,7 @@
       busy = true; a.querySelectorAll('button').forEach(function (b) { b.disabled = true; }); err.hidden = true;
       fetch('/api/transactions', {
         method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ kind: item.kind, description: description, origin: origin, date: item.date, amount: item.cents / 100, fixed: false, category: cat.value, source: wal.value }),
+        body: JSON.stringify({ kind: kindSel.value, description: description, origin: origin, date: item.date, amount: item.cents / 100, fixed: false, category: cat.value, source: wal.value }),
       }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return [r.status, j]; }); })
         .then(function (res) {
           if (res[0] === 201 || res[0] === 200) {
@@ -161,6 +164,29 @@
         b.appendChild(sub); b.onclick = function () { editRule(r); }; li.appendChild(b); ul.appendChild(li);
       });
       d.appendChild(ul);
+    }
+    var missed = [];
+    try { missed = JSON.parse(B().missed ? B().missed() : '[]') || []; } catch (e) { missed = []; }
+    if (missed.length) {
+      var h = el('h3', null, 'Avisos com valor não lançados'); h.style.cssText = 'margin:20px 0 0;font-size:1rem';
+      d.appendChild(h);
+      muted(d, 'O app viu um valor nesses avisos, mas não entendeu como pagamento. Toque para lançar.').style.fontSize = '.9em';
+      var mu = el('ul', 'category-picker-options'); mu.style.cssText = 'list-style:none;padding:0;margin:10px 0 0;max-height:35vh;overflow:auto';
+      missed.slice().reverse().forEach(function (m, k) {
+        var idx = missed.length - 1 - k, li = el('li'), b = el('button'); b.type = 'button';
+        b.style.cssText = 'flex-direction:column;align-items:flex-start;gap:2px';
+        var when = new Date(m.at);
+        b.appendChild(el('strong', null, (m.app || 'Aviso') + ' · ' + when.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + when.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })));
+        var sub = el('span', null, String(m.text || '').replace(/\s*\n\s*/g, ' — '));
+        sub.style.cssText = 'color:var(--muted);font-weight:400;font-size:.9em';
+        b.appendChild(sub);
+        b.onclick = function () { close(); B().launchMissed(idx); };
+        li.appendChild(b); mu.appendChild(li);
+      });
+      d.appendChild(mu);
+      var clr = el('button', 'text-button', 'Limpar avisos'); clr.type = 'button'; clr.style.marginTop = '8px';
+      clr.onclick = function () { B().clearMissed(); showRules(); };
+      d.appendChild(clr);
     }
     d.__cancel = close;
     var a = el('div', 'form-actions'); a.style.marginTop = '20px';
