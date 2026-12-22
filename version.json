@@ -1,7 +1,7 @@
 {
-  "versionCode": 8,
-  "versionName": "1.6.0",
-  "notes": "Novo: lançar pelo comprovante. Depois de um Pix, toque em Compartilhar comprovante e escolha Gestor Financeiro.",
+  "versionCode": 9,
+  "versionName": "1.6.1",
+  "notes": "Corrige: pagamentos por aproximação da Carteira do Google agora são reconhecidos.",
   "minVersionCode": 1,
-  "apkUrl": "https://raw.githubusercontent.com/edukrause/gestor-financeiro/app-updates/apk/gestor-financeiro-1.6.0.apk"
+  "apkUrl": "https://raw.githubusercontent.com/edukrause/gestor-financeiro/app-updates/apk/gestor-financeiro-1.6.1.apk"
 }
