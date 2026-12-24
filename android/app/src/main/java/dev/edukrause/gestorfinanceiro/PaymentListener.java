@@ -32,14 +32,26 @@ public class PaymentListener extends NotificationListenerService {
         "com.google.android.apps.messaging", "com.samsung.android.messaging", "com.android.mms", "com.discord",
         "com.twitter.android", "com.zhiliaoapp.musically", "com.google.android.youtube", "com.android.chrome"));
 
+    /** Serviço ligado agora (para poder desligar quando todas as chaves forem desligadas). */
+    static volatile PaymentListener running;
+
     @Override
     public void onListenerConnected() {
+        running = this;
         PaymentStore.prefs(this).edit().putLong("connectedAt", System.currentTimeMillis()).apply();
+        if (!PaymentSources.anyOn(this)) stop();
+    }
+
+    /** Para de ler avisos até alguma chave ser ligada de novo. */
+    void stop() {
+        try { requestUnbind(); } catch (Exception ignored) { }
     }
 
     @Override
     public void onListenerDisconnected() {
+        running = null;
         PaymentStore.prefs(this).edit().putLong("disconnectedAt", System.currentTimeMillis()).apply();
+        if (!PaymentSources.anyOn(this)) return; // desligado de propósito pelas chaves
         // Pede ao Android para voltar a ligar a leitura (ele desliga, por exemplo, depois de atualizar o app).
         try { requestRebind(new android.content.ComponentName(this, PaymentListener.class)); } catch (Exception ignored) { }
     }
@@ -51,6 +63,7 @@ public class PaymentListener extends NotificationListenerService {
             if (pkg != null && !pkg.equals(getPackageName()) && !"android".equals(pkg))
                 PaymentStore.prefs(this).edit().putLong("lastSeenAt", System.currentTimeMillis()).putString("lastSeenApp", appName(pkg)).apply();
             if (pkg == null || pkg.equals(getPackageName()) || SKIP.contains(pkg)) return;
+            if (!PaymentSources.anyFrom(this, pkg)) return;
             Notification n = sbn.getNotification();
             if (n == null || (n.flags & Notification.FLAG_GROUP_SUMMARY) != 0 || (n.flags & Notification.FLAG_ONGOING_EVENT) != 0) return;
             Bundle e = n.extras;
@@ -59,6 +72,7 @@ public class PaymentListener extends NotificationListenerService {
             String text = str(e.getCharSequence(Notification.EXTRA_BIG_TEXT));
             if (text.isEmpty()) text = str(e.getCharSequence(Notification.EXTRA_TEXT));
             PaymentParser.Result r = PaymentParser.parse(pkg, title, text);
+            if (r != null && !r.unsure && !PaymentSources.allowed(this, pkg, r.kind)) return;
             if (r == null) {
                 if (PaymentParser.spaces(title + " " + text).contains("R$")) addMissedSafe(pkg, title, text);
                 return;

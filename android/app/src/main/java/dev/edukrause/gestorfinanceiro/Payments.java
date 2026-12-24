@@ -68,7 +68,7 @@ final class Payments implements SharedPreferences.OnSharedPreferenceChangeListen
 
     /** Se a leitura está permitida mas desligada (comum depois de atualizar o app), pede para religar. */
     private void rebind() {
-        if (!enabled()) return;
+        if (!enabled() || !PaymentSources.anyOn(activity)) return;
         try {
             android.service.notification.NotificationListenerService.requestRebind(new ComponentName(activity, PaymentListener.class));
         } catch (Exception ignored) { }
@@ -89,6 +89,26 @@ final class Payments implements SharedPreferences.OnSharedPreferenceChangeListen
         }
     }
 
+    String sources() {
+        try {
+            return new JSONObject().put("access", enabled()).put("sources", PaymentSources.read(activity)).toString();
+        } catch (Exception e) {
+            return "{}";
+        }
+    }
+
+    /** Liga/desliga uma chave. Ligar sem acesso às notificações abre a tela do Android para permitir. */
+    private void setSource(String id, String kind, boolean on) {
+        if (!PaymentSources.set(activity, id, kind, on)) return;
+        if (PaymentSources.anyOn(activity)) {
+            if (!enabled()) { enable(); return; }
+            rebind();
+        } else {
+            PaymentListener l = PaymentListener.running;
+            if (l != null) l.stop();
+        }
+    }
+
     String status() {
         SharedPreferences p = PaymentStore.prefs(activity);
         try {
@@ -104,6 +124,7 @@ final class Payments implements SharedPreferences.OnSharedPreferenceChangeListen
     void onResume() {
         resumed = true;
         rebind();
+        web.evaluateJavascript("window.gfPay&&window.gfPay.refresh&&window.gfPay.refresh()", null);
         PaymentStore.prefs(activity).registerOnSharedPreferenceChangeListener(this);
         main.removeCallbacks(next);
         main.postDelayed(next, 1200);
@@ -139,6 +160,7 @@ final class Payments implements SharedPreferences.OnSharedPreferenceChangeListen
             List<PaymentStore.Item> items = PaymentStore.all(activity);
             if (items.isEmpty()) {
                 if (showing != null) { WebDialog.close(web, BRIDGE); showing = null; }
+                if (!PaymentSources.anyOn(activity)) return;
                 if (!enabled()) maybeAskToEnable();
                 else if (!batteryOk()) maybeAskBattery();
                 return;
@@ -330,6 +352,14 @@ final class Payments implements SharedPreferences.OnSharedPreferenceChangeListen
 
         @JavascriptInterface
         public void clearMissed() { if (fromSiteNow()) PaymentStore.clearMissed(activity); }
+
+        @JavascriptInterface
+        public String sources() { return fromSiteNow() ? Payments.this.sources() : "{}"; }
+
+        @JavascriptInterface
+        public void setSource(String id, String kind, boolean on) {
+            main.post(() -> { if (fromSite()) Payments.this.setSource(id, kind, on); });
+        }
 
         @JavascriptInterface
         public String status() { return fromSiteNow() ? Payments.this.status() : "{}"; }
