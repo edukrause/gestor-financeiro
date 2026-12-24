@@ -13,8 +13,8 @@ const SECURITY = {
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
 }
 const FILES = {
-  '/assets/index-0aebba25.js': [appJs, 'text/javascript; charset=utf-8'],
-  '/assets/index-f7925e21.css': [appCss, 'text/css; charset=utf-8'],
+  '/assets/index-f29beaec.js': [appJs, 'text/javascript; charset=utf-8'],
+  '/assets/index-db69025f.css': [appCss, 'text/css; charset=utf-8'],
 }
 
 function wrapAssets(assets) {

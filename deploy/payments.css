@@ -9,3 +9,4 @@
 .gf-switch input:checked{background:var(--primary)}
 .gf-switch input:checked::after{transform:translateX(16px)}
 .gf-switch input:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.header-menu-actions .gf-auto-btn{text-align:right}

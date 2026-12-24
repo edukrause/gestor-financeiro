@@ -86,7 +86,12 @@
 
   // ---------- pagamento detectado ----------
   function show(item, count) {
-    if (mode === 'rules' || mode === 'rule') return 'busy';
+    if (mode === 'rules' || mode === 'rule' || mode === 'me') return 'busy';
+    // Comprovante com o nome do dono cadastrado: já define entrada ou saída.
+    if (item.to && item.from && !!item.toIsOwner !== !!item.fromIsOwner) {
+      item.kind = item.toIsOwner ? 'income' : 'expense';
+      item.description = item.toIsOwner ? item.from : item.to;
+    }
     var rule = findRule(item), income = item.kind === 'income';
     var d = open('pay');
     d.dataset.id = item.id;
@@ -142,7 +147,7 @@
       }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return [r.status, j]; }); })
         .then(function (res) {
           if (res[0] === 201 || res[0] === 200) {
-            if (both && B().learnOwner) B().learnOwner(kindSel.value === 'income' ? item.to : item.from);
+            if (both && !item.toIsOwner && !item.fromIsOwner && B().learnOwner) B().learnOwner(kindSel.value === 'income' ? item.to : item.from);
             var raw = both ? (kindSel.value === 'income' ? item.from : item.to) : item.description;
             if (remember.checked) upsert({ match: rule ? rule.match : raw, kind: rule ? rule.kind : 'any', origin: origin || raw, category: cat.value, source: wal.value });
             close(); B().done(item.id); return;
@@ -280,6 +285,33 @@
     };
   }
 
+  // ---------- meu nome (para saber se o Pix do comprovante foi recebido ou enviado) ----------
+  function showMe() {
+    var names = [];
+    try { names = JSON.parse(B().owners() || '[]') || []; } catch (e) { names = []; }
+    // O nome mais completo fica no primeiro campo.
+    names.sort(function (a, b) { return b.split(/\s+/).length - a.split(/\s+/).length; });
+    var d = open('me');
+    title(d, 'Meu nome');
+    muted(d, 'O app usa seu nome para saber, no comprovante, se você recebeu (entrada) ou pagou (saída).');
+    var f = formIn(d);
+    var full = field(f, 'Nome completo', input(names[0] || '', 80));
+    full.placeholder = 'Como aparece no banco';
+    var others = field(f, 'Outras formas do seu nome (opcional)', input(names.slice(1).join(', '), 300));
+    others.placeholder = 'Separe por vírgula';
+    var err = errorIn(f);
+    d.__cancel = close;
+    actions(f, [{ label: 'Cancelar', run: close }, { label: 'Salvar', main: true }]);
+    f.onsubmit = function (e) {
+      e.preventDefault();
+      var n = full.value.trim().replace(/\s+/g, ' ');
+      if (n.split(' ').length < 2) { err.textContent = 'Informe nome e sobrenome.'; err.hidden = false; full.focus(); return; }
+      var list = [n].concat(others.value.split(',').map(function (x) { return x.trim().replace(/\s+/g, ' '); }).filter(Boolean));
+      if (B().setOwners(JSON.stringify(list)) === false) { err.textContent = 'Não foi possível salvar.'; err.hidden = false; return; }
+      close();
+    };
+  }
+
   // Botão no menu ⋯ (só no app Android).
   function addMenu() {
     if (!B()) return;
@@ -288,6 +320,10 @@
     var b = el('button', 'header-button gf-auto-btn', 'Lançamento automático'); b.type = 'button';
     b.onclick = function () { var det = b.closest('details'); if (det) det.removeAttribute('open'); showRules(); };
     m.appendChild(b);
+    if (!B().owners) return; // versão antiga do app
+    var me = el('button', 'header-button gf-me-btn', 'Meu nome'); me.type = 'button';
+    me.onclick = function () { var det = me.closest('details'); if (det) det.removeAttribute('open'); showMe(); };
+    m.appendChild(me);
   }
   new MutationObserver(addMenu).observe(document.documentElement, { childList: true, subtree: true });
 
