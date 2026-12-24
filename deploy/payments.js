@@ -126,7 +126,6 @@
     desc.placeholder = 'O que foi? Ex.: almoço, aluguel';
     var cat = field(f, 'Categoria', categorySelect(categories || [], rule ? rule.category : ''));
     var wal = field(f, 'Carteira', walletSelect(rule ? rule.source : 'cash'));
-    var remember = check(f, rule ? 'Atualizar a origem cadastrada' : 'Cadastrar esta origem com a categoria', !rule && !item.unsure);
     var err = errorIn(f);
     loadCategories().then(function (list) {
       if (mode !== 'pay' || d.dataset.id !== item.id) return;
@@ -149,7 +148,9 @@
           if (res[0] === 201 || res[0] === 200) {
             if (both && !item.toIsOwner && !item.fromIsOwner && B().learnOwner) B().learnOwner(kindSel.value === 'income' ? item.to : item.from);
             var raw = both ? (kindSel.value === 'income' ? item.from : item.to) : item.description;
-            if (remember.checked) upsert({ match: rule ? rule.match : raw, kind: rule ? rule.kind : 'any', origin: origin || raw, category: cat.value, source: wal.value });
+            // Origem nova com categoria escolhida: guarda sozinho (não mexe nas já cadastradas nem em nomes genéricos).
+            var generic = /^(pix (recebido|enviado)|transferencia (recebida|enviada)|pagamento( de boleto)?|compra no cartao|entrada)$/.test(norm(raw));
+            if (!rule && cat.value && !item.unsure && !generic) upsert({ match: rule ? rule.match : raw, kind: rule ? rule.kind : 'any', origin: origin || raw, category: cat.value, source: wal.value });
             close(); B().done(item.id); return;
           }
           throw new Error(res[0] === 401 ? 'Entre na sua conta e tente de novo.' : (res[1] && res[1].error) || 'Não foi possível lançar.');
@@ -215,7 +216,7 @@
     muted(d, 'Cadastre empresas ou pessoas. Quando um pagamento detectado vier de uma delas, a origem e a categoria já vêm preenchidas; você só escreve a descrição.');
     var list = rules().sort(function (a, b) { return norm(a.match).localeCompare(norm(b.match)); });
     if (!list.length) {
-      muted(d, 'Nenhuma origem cadastrada. Toque em “Nova origem” ou marque “Cadastrar esta origem” ao lançar um pagamento detectado.').style.marginTop = '16px';
+      muted(d, 'Nenhuma origem cadastrada. Toque em “Nova origem” ou escolha uma categoria ao lançar um pagamento detectado: o app guarda para a próxima vez.').style.marginTop = '16px';
     } else {
       var ul = el('ul', 'category-picker-options'); ul.style.cssText = 'list-style:none;padding:0;margin:16px 0 0;max-height:50vh;overflow:auto';
       list.forEach(function (r) {
