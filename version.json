@@ -1,7 +1,7 @@
 {
-  "versionCode": 11,
-  "versionName": "1.7.0",
-  "notes": "Novo: chaves para ligar e desligar entradas e saídas do Nubank e da carteira digital. Menu ⋯ > Lançamento automático.",
+  "versionCode": 12,
+  "versionName": "1.7.1",
+  "notes": "Novo: chaves para ligar e desligar entradas e saídas de qualquer banco e da carteira digital. Menu ⋯ > Lançamento automático.",
   "minVersionCode": 1,
-  "apkUrl": "https://raw.githubusercontent.com/edukrause/gestor-financeiro/app-updates/apk/gestor-financeiro-1.7.0.apk"
+  "apkUrl": "https://raw.githubusercontent.com/edukrause/gestor-financeiro/app-updates/apk/gestor-financeiro-1.7.1.apk"
 }
