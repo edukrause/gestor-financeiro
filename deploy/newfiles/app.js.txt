@@ -267,10 +267,19 @@ Please change the parent <Route path="${e}"> to <Route path="${e===`/`?`*`:`${e}
     if (on && st.version && src.sources && (function () { var any = false; for (var k in src.sources) any = any || src.sources[k].income || src.sources[k].expense; return any; })()) {
       var box = el('div'); box.style.cssText = 'margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:var(--radius);display:grid;gap:8px';
       var fmt = function (t) { var x = new Date(t); return x.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' às ' + x.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
-      var off = st.disconnectedAt && st.disconnectedAt > (st.connectedAt || 0);
+      var off = 'running' in st ? !st.running : st.disconnectedAt && st.disconnectedAt > (st.connectedAt || 0);
       box.appendChild(el('strong', null, off ? '⚠ Leitura dos avisos parada' : '✓ Leitura dos avisos ligada'));
       var info = st.lastSeenAt ? 'Último aviso lido: ' + fmt(st.lastSeenAt) + (st.lastSeenApp ? ' (' + st.lastSeenApp + ')' : '') : 'Nenhum aviso lido ainda.';
       var ip = el('span', null, info + ' · versão ' + st.version); ip.style.cssText = 'color:var(--muted);font-size:.9em'; box.appendChild(ip);
+      if (st.lastPayAt) {
+        var lp = el('span', null, 'Último aviso com valor: ' + fmt(st.lastPayAt) + (st.lastPayApp ? ' (' + st.lastPayApp + ')' : '') + ' · ' + st.lastPayWhat);
+        lp.style.cssText = 'color:var(--muted);font-size:.9em'; box.appendChild(lp);
+      }
+      if (off && 'running' in st) {
+        box.appendChild(el('span', null, 'Desative e ative de novo o Gestor Financeiro na tela de acesso às notificações.')).style.fontSize = '.9em';
+        var rb = el('button', 'header-button button-main', 'Religar'); rb.type = 'button'; rb.style.justifySelf = 'start';
+        rb.onclick = function () { close(); B().enable(); }; box.appendChild(rb);
+      }
       if (!st.battery) {
         var bt = el('span', null, 'A economia de bateria pode parar a leitura com o app fechado.'); bt.style.fontSize = '.9em'; box.appendChild(bt);
         var bb = el('button', 'header-button button-main', 'Liberar bateria'); bb.type = 'button'; bb.style.justifySelf = 'start';
