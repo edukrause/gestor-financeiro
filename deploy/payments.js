@@ -98,9 +98,26 @@
     if (item.note) { var nt = muted(d, '“' + item.note.replace(/\s*\n\s*/g, ' — ') + '”'); nt.style.fontSize = '.9em'; }
     muted(d, info + (count > 1 ? '\n' + (count - 1) + (count === 2 ? ' outro aguardando' : ' outros aguardando') : ''));
     var f = formIn(d);
-    var kindSel = field(f, 'Tipo', select([['expense', 'Saída'], ['income', 'Entrada']], item.kind));
+    var both = !!(item.to && item.from);
+    var kindOpts = both && !item.toIsOwner && !item.fromIsOwner
+      ? [['expense', 'Saída: paguei (sou ' + item.from + ')'], ['income', 'Entrada: recebi (sou ' + item.to + ')']]
+      : [['expense', 'Saída'], ['income', 'Entrada']];
+    var kindSel = field(f, 'Tipo', select(kindOpts, item.kind));
     var orig = field(f, 'Origem', input(rule && rule.origin ? rule.origin : item.description));
-    var desc = field(f, 'Descrição', input(''));
+    var desc = field(f, 'Descrição', input(item.memo || ''));
+    // Comprovante: ao trocar o tipo, a origem passa a ser a outra pessoa (e a categoria dela, se cadastrada).
+    kindSel.onchange = function () {
+      var inc = kindSel.value === 'income';
+      if (!item.unsure) d.querySelector('h2').textContent = inc ? 'Recebimento detectado' : 'Pagamento detectado';
+      [].forEach.call(d.querySelectorAll('p'), function (x) { if (/^[+−]R\$/.test(x.textContent)) x.textContent = (inc ? '+' : '−') + x.textContent.slice(1); });
+      if (!both) return;
+      var other = kindSel.value === 'income' ? item.from : item.to;
+      var r2 = findRule({ description: other, kind: kindSel.value });
+      orig.value = r2 && r2.origin ? r2.origin : other;
+      if (r2 && r2.category) { var opt = [].some.call(cat.options, function (o) { return o.value === r2.category; }); if (opt) cat.value = r2.category; }
+      else cat.value = '';
+      rule = r2;
+    };
     desc.placeholder = 'O que foi? Ex.: almoço, aluguel';
     var cat = field(f, 'Categoria', categorySelect(categories || [], rule ? rule.category : ''));
     var wal = field(f, 'Carteira', walletSelect(rule ? rule.source : 'cash'));
@@ -125,7 +142,9 @@
       }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return [r.status, j]; }); })
         .then(function (res) {
           if (res[0] === 201 || res[0] === 200) {
-            if (remember.checked) upsert({ match: rule ? rule.match : item.description, kind: rule ? rule.kind : 'any', origin: origin || item.description, category: cat.value, source: wal.value });
+            if (both && B().learnOwner) B().learnOwner(kindSel.value === 'income' ? item.to : item.from);
+            var raw = both ? (kindSel.value === 'income' ? item.from : item.to) : item.description;
+            if (remember.checked) upsert({ match: rule ? rule.match : raw, kind: rule ? rule.kind : 'any', origin: origin || raw, category: cat.value, source: wal.value });
             close(); B().done(item.id); return;
           }
           throw new Error(res[0] === 401 ? 'Entre na sua conta e tente de novo.' : (res[1] && res[1].error) || 'Não foi possível lançar.');
