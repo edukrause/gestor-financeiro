@@ -222,8 +222,9 @@ Please change the parent <Route path="${e}"> to <Route path="${e===`/`?`*`:`${e}
     if (src.sources) {
       muted(d, 'Escolha de onde o app lê os avisos de pagamento. Ligar uma chave pede o acesso às notificações; com tudo desligado, ele para de ler.');
       var box2 = el('div', 'gf-sources');
-      [['nubank', 'Nubank'], ['wallet', 'Carteira digital'], ['other', 'Outros bancos']].forEach(function (sr) {
+      [['bank', 'Bancos', 'Qualquer banco: Nubank, Itaú, Inter, Caixa, Bradesco, Santander…'], ['wallet', 'Carteira digital', 'Pagamentos por aproximação (Carteira do Google)']].forEach(function (sr) {
         var row = el('div', 'gf-source'); row.appendChild(el('strong', null, sr[1]));
+        var hint = el('span', null, sr[2]); hint.style.cssText = 'color:var(--muted);font-size:.9em;margin-top:-6px'; row.appendChild(hint);
         var sw = el('div', 'gf-source-switches');
         [['income', 'Entradas'], ['expense', 'Saídas']].forEach(function (k) {
           var l = el('label', 'gf-switch'), c = el('input'); c.type = 'checkbox'; c.setAttribute('role', 'switch');
