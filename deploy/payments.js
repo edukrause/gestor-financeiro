@@ -145,6 +145,22 @@
     title(d, 'Origens');
     var on = B().enabled();
     muted(d, 'Cadastre empresas ou pessoas. Quando um pagamento detectado vier de uma delas, a origem e a categoria já vêm preenchidas; você só escreve a descrição.');
+    var st = {};
+    try { st = JSON.parse(B().status ? B().status() : '{}') || {}; } catch (e) { st = {}; }
+    if (on && st.version) {
+      var box = el('div'); box.style.cssText = 'margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:var(--radius);display:grid;gap:8px';
+      var fmt = function (t) { var x = new Date(t); return x.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' às ' + x.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
+      var off = st.disconnectedAt && st.disconnectedAt > (st.connectedAt || 0);
+      box.appendChild(el('strong', null, off ? '⚠ Leitura dos avisos parada' : '✓ Leitura dos avisos ligada'));
+      var info = st.lastSeenAt ? 'Último aviso lido: ' + fmt(st.lastSeenAt) + (st.lastSeenApp ? ' (' + st.lastSeenApp + ')' : '') : 'Nenhum aviso lido ainda.';
+      var ip = el('span', null, info + ' · versão ' + st.version); ip.style.cssText = 'color:var(--muted);font-size:.9em'; box.appendChild(ip);
+      if (!st.battery) {
+        var bt = el('span', null, 'A economia de bateria pode parar a leitura com o app fechado.'); bt.style.fontSize = '.9em'; box.appendChild(bt);
+        var bb = el('button', 'header-button button-main', 'Liberar bateria'); bb.type = 'button'; bb.style.justifySelf = 'start';
+        bb.onclick = function () { close(); B().battery(); }; box.appendChild(bb);
+      }
+      d.appendChild(box);
+    }
     if (!on) {
       var warn = el('div'); warn.style.cssText = 'margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:var(--radius);display:flex;gap:12px;align-items:center;justify-content:space-between';
       warn.appendChild(el('span', null, 'A leitura das notificações está desligada.'));
