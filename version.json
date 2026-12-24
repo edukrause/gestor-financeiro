@@ -1,7 +1,7 @@
 {
-  "versionCode": 14,
-  "versionName": "1.7.3",
-  "notes": "Novo: cadastre seu nome no menu ⋯ > Meu nome e o app já sabe se o Pix do comprovante foi entrada ou saída.",
+  "versionCode": 15,
+  "versionName": "1.7.4",
+  "notes": "Corrige: pagamentos que chegaram com a leitura parada agora são recuperados da barra de notificações ao abrir o app.",
   "minVersionCode": 1,
-  "apkUrl": "https://raw.githubusercontent.com/edukrause/gestor-financeiro/app-updates/apk/gestor-financeiro-1.7.3.apk"
+  "apkUrl": "https://raw.githubusercontent.com/edukrause/gestor-financeiro/app-updates/apk/gestor-financeiro-1.7.4.apk"
 }
