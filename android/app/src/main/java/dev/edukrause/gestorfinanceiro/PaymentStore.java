@@ -100,6 +100,18 @@ final class PaymentStore {
         save(c, keep);
     }
 
+    /** Marca um aviso como lido. Responde false se ele já tinha sido lido (a barra é relida ao religar). */
+    static synchronized boolean markSeen(Context c, String key) {
+        try {
+            JSONArray list = new JSONArray(prefs(c).getString("seen", "[]"));
+            for (int i = 0; i < list.length(); i++) if (key.equals(list.optString(i))) return false;
+            list.put(key);
+            while (list.length() > 200) list.remove(0);
+            prefs(c).edit().putString("seen", list.toString()).apply();
+        } catch (Exception ignored) { }
+        return true;
+    }
+
     // ---------- avisos com valor que não viraram sugestão ----------
     static final String MISSED = "missed";
 

@@ -34,12 +34,27 @@ public class PaymentListener extends NotificationListenerService {
 
     /** Serviço ligado agora (para poder desligar quando todas as chaves forem desligadas). */
     static volatile PaymentListener running;
+    private static final long SCAN_MAX_AGE_MS = 24L * 60 * 60 * 1000;
 
     @Override
     public void onListenerConnected() {
         running = this;
         PaymentStore.prefs(this).edit().putLong("connectedAt", System.currentTimeMillis()).apply();
-        if (!PaymentSources.anyOn(this)) stop();
+        if (!PaymentSources.anyOn(this)) { stop(); return; }
+        scan();
+    }
+
+    /** Lê os avisos que ainda estão na barra: recupera o que chegou enquanto a leitura estava parada. */
+    void scan() {
+        try {
+            StatusBarNotification[] list = getActiveNotifications();
+            if (list == null) return;
+            Arrays.sort(list, (a, b) -> Long.compare(a.getPostTime(), b.getPostTime()));
+            long oldest = System.currentTimeMillis() - SCAN_MAX_AGE_MS;
+            for (StatusBarNotification sbn : list) if (sbn.getPostTime() >= oldest) handle(sbn);
+        } catch (Exception ignored) {
+            // A leitura pode cair no meio; a próxima abertura tenta de novo.
+        }
     }
 
     /** Para de ler avisos até alguma chave ser ligada de novo. */
@@ -58,25 +73,47 @@ public class PaymentListener extends NotificationListenerService {
 
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
+        String pkg = sbn == null ? null : sbn.getPackageName();
+        if (pkg != null && !pkg.equals(getPackageName()) && !"android".equals(pkg))
+            PaymentStore.prefs(this).edit().putLong("lastSeenAt", System.currentTimeMillis()).putString("lastSeenApp", appName(pkg)).apply();
+        handle(sbn);
+    }
+
+    private void handle(StatusBarNotification sbn) {
+        String pkg = null;
         try {
-            String pkg = sbn.getPackageName();
-            if (pkg != null && !pkg.equals(getPackageName()) && !"android".equals(pkg))
-                PaymentStore.prefs(this).edit().putLong("lastSeenAt", System.currentTimeMillis()).putString("lastSeenApp", appName(pkg)).apply();
+            pkg = sbn.getPackageName();
             if (pkg == null || pkg.equals(getPackageName()) || SKIP.contains(pkg)) return;
-            if (!PaymentSources.anyFrom(this, pkg)) return;
             Notification n = sbn.getNotification();
-            if (n == null || (n.flags & Notification.FLAG_GROUP_SUMMARY) != 0 || (n.flags & Notification.FLAG_ONGOING_EVENT) != 0) return;
+            if (n == null || (n.flags & Notification.FLAG_ONGOING_EVENT) != 0) return;
+            // Resumo de grupo repete os avisos do banco; na carteira ele pode ser o único aviso.
+            if ((n.flags & Notification.FLAG_GROUP_SUMMARY) != 0 && !PaymentParser.isWallet(pkg)) return;
             Bundle e = n.extras;
             if (e == null) return;
             String title = str(e.getCharSequence(Notification.EXTRA_TITLE));
             String text = str(e.getCharSequence(Notification.EXTRA_BIG_TEXT));
-            if (text.isEmpty()) text = str(e.getCharSequence(Notification.EXTRA_TEXT));
+            String shortText = str(e.getCharSequence(Notification.EXTRA_TEXT));
+            if (text.isEmpty()) text = shortText;
             PaymentParser.Result r = PaymentParser.parse(pkg, title, text);
-            if (r != null && !r.unsure && !PaymentSources.allowed(this, pkg, r.kind)) return;
-            if (r == null) {
-                if (PaymentParser.spaces(title + " " + text).contains("R$")) addMissedSafe(pkg, title, text);
+            // O texto expandido às vezes não traz o valor; o texto curto traz.
+            if ((r == null || r.unsure) && !shortText.isEmpty() && !shortText.equals(text)) {
+                PaymentParser.Result r2 = PaymentParser.parse(pkg, title, shortText);
+                if (r2 != null && (r == null || !r2.unsure)) { r = r2; text = shortText; }
+            }
+            boolean money = PaymentParser.spaces(title + " " + text).contains("R$");
+            if (r == null && !money) return;
+            if (!PaymentSources.anyFrom(this, pkg) || r != null && !r.unsure && !PaymentSources.allowed(this, pkg, r.kind)) {
+                outcome(pkg, sbn, "chave desligada");
                 return;
             }
+            if (!PaymentStore.markSeen(this, sbn.getKey() + "|" + sbn.getPostTime())) return;
+            if (r == null) {
+                addMissedSafe(pkg, title, text);
+                outcome(pkg, sbn, "não reconhecido");
+                return;
+            }
+            outcome(pkg, sbn, "reconhecido");
+            final PaymentParser.Result found = r;
             long at = sbn.getPostTime() > 0 ? sbn.getPostTime() : System.currentTimeMillis();
             String date = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(at));
             String id = PaymentStore.add(this, r, pkg, appName(pkg), at, date, (title + "\n" + text).trim());
@@ -85,14 +122,23 @@ public class PaymentListener extends NotificationListenerService {
             if (rule == null || !rule.optBoolean("auto")) { notifyFound(this, r, null); return; }
             final Context ctx = getApplicationContext();
             new Thread(() -> {
-                String desc = rule.optString("description", r.description);
-                int code = PaymentRules.post(r.kind, desc, rule.optString("origin", r.description), rule.optString("category"), rule.optString("source"), date, r.cents);
-                if (code == 201 || code == 200) { PaymentStore.remove(ctx, id); notifyFound(ctx, r, desc); }
-                else notifyFound(ctx, r, null);
+                String desc = rule.optString("description", found.description);
+                int code = PaymentRules.post(found.kind, desc, rule.optString("origin", found.description), rule.optString("category"), rule.optString("source"), date, found.cents);
+                if (code == 201 || code == 200) { PaymentStore.remove(ctx, id); notifyFound(ctx, found, desc); }
+                else notifyFound(ctx, found, null);
             }).start();
-        } catch (Exception ignored) {
+        } catch (Exception e) {
             // Uma notificação estranha nunca deve derrubar o serviço.
+            outcome(pkg, sbn, "erro: " + e.getClass().getSimpleName());
         }
+    }
+
+    /** Guarda o que aconteceu com o último aviso com valor, para mostrar em "Lançamento automático". */
+    private void outcome(String pkg, StatusBarNotification sbn, String what) {
+        try {
+            PaymentStore.prefs(this).edit().putLong("lastPayAt", sbn.getPostTime()).putString("lastPayApp", pkg == null ? "" : appName(pkg))
+                .putString("lastPayWhat", what).apply();
+        } catch (Exception ignored) { }
     }
 
     private void addMissedSafe(String pkg, String title, String text) {
