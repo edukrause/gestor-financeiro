@@ -1,0 +1,11 @@
+/* Chaves liga/desliga dos avisos lidos pelo app */
+.gf-sources{margin-top:14px;display:grid;gap:8px}
+.gf-source{display:grid;gap:10px;padding:12px;border:1px solid var(--line);border-radius:var(--radius)}
+.gf-source>strong{font-weight:650}
+.gf-source-switches{display:flex;gap:24px;flex-wrap:wrap}
+.gf-switch{display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-weight:500}
+.gf-switch input{appearance:none;-webkit-appearance:none;position:relative;width:40px;height:24px;margin:0;border-radius:999px;background:var(--line);transition:background .15s;cursor:pointer;flex:none}
+.gf-switch input::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .15s}
+.gf-switch input:checked{background:var(--primary)}
+.gf-switch input:checked::after{transform:translateX(16px)}
+.gf-switch input:focus-visible{outline:2px solid var(--primary);outline-offset:2px}

@@ -214,12 +214,31 @@ Please change the parent <Route path="${e}"> to <Route path="${e===`/`?`*`:`${e}
   function kindLabel(k) { return k === 'income' ? 'Entrada' : k === 'expense' ? 'Saída' : 'Entrada ou saída'; }
   function showRules() {
     var d = open('rules');
-    title(d, 'Origens');
+    title(d, 'Lançamento automático');
     var on = B().enabled();
-    muted(d, 'Cadastre empresas ou pessoas. Quando um pagamento detectado vier de uma delas, a origem e a categoria já vêm preenchidas; você só escreve a descrição.');
+    // --- chaves: de quais apps ler entradas e saídas
+    var src = {};
+    try { src = JSON.parse(B().sources ? B().sources() : '{}') || {}; } catch (e) { src = {}; }
+    if (src.sources) {
+      muted(d, 'Escolha de onde o app lê os avisos de pagamento. Ligar uma chave pede o acesso às notificações; com tudo desligado, ele para de ler.');
+      var box2 = el('div', 'gf-sources');
+      [['nubank', 'Nubank'], ['wallet', 'Carteira digital'], ['other', 'Outros bancos']].forEach(function (sr) {
+        var row = el('div', 'gf-source'); row.appendChild(el('strong', null, sr[1]));
+        var sw = el('div', 'gf-source-switches');
+        [['income', 'Entradas'], ['expense', 'Saídas']].forEach(function (k) {
+          var l = el('label', 'gf-switch'), c = el('input'); c.type = 'checkbox'; c.setAttribute('role', 'switch');
+          c.checked = !!(src.access && src.sources[sr[0]] && src.sources[sr[0]][k[0]]);
+          c.setAttribute('aria-label', k[1] + ' de ' + sr[1]);
+          c.onchange = function () { B().setSource(sr[0], k[0], c.checked); setTimeout(function () { if (mode === 'rules') showRules(); }, 400); };
+          l.appendChild(c); l.appendChild(el('span', null, k[1])); sw.appendChild(l);
+        });
+        row.appendChild(sw); box2.appendChild(row);
+      });
+      d.appendChild(box2);
+    }
     var st = {};
     try { st = JSON.parse(B().status ? B().status() : '{}') || {}; } catch (e) { st = {}; }
-    if (on && st.version) {
+    if (on && st.version && src.sources && (function () { var any = false; for (var k in src.sources) any = any || src.sources[k].income || src.sources[k].expense; return any; })()) {
       var box = el('div'); box.style.cssText = 'margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:var(--radius);display:grid;gap:8px';
       var fmt = function (t) { var x = new Date(t); return x.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' às ' + x.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
       var off = st.disconnectedAt && st.disconnectedAt > (st.connectedAt || 0);
@@ -233,12 +252,14 @@ Please change the parent <Route path="${e}"> to <Route path="${e===`/`?`*`:`${e}
       }
       d.appendChild(box);
     }
-    if (!on) {
+    if (!on && !src.sources) {
       var warn = el('div'); warn.style.cssText = 'margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:var(--radius);display:flex;gap:12px;align-items:center;justify-content:space-between';
       warn.appendChild(el('span', null, 'A leitura das notificações está desligada.'));
       var en = el('button', 'header-button button-main', 'Ativar'); en.type = 'button'; en.onclick = function () { close(); B().enable(); };
       warn.appendChild(en); d.appendChild(warn);
     }
+    var oh = el('h3', null, 'Origens'); oh.style.cssText = 'margin:20px 0 0;font-size:1rem'; d.appendChild(oh);
+    muted(d, 'Cadastre empresas ou pessoas. Quando um pagamento detectado vier de uma delas, a origem e a categoria já vêm preenchidas; você só escreve a descrição.');
     var list = rules().sort(function (a, b) { return norm(a.match).localeCompare(norm(b.match)); });
     if (!list.length) {
       muted(d, 'Nenhuma origem cadastrada. Toque em “Nova origem” ou marque “Cadastrar esta origem” ao lançar um pagamento detectado.').style.marginTop = '16px';
@@ -316,11 +337,11 @@ Please change the parent <Route path="${e}"> to <Route path="${e===`/`?`*`:`${e}
     if (!B()) return;
     var m = document.querySelector('.header-menu-actions');
     if (!m || m.querySelector('.gf-auto-btn')) return;
-    var b = el('button', 'header-button gf-auto-btn', 'Origens'); b.type = 'button';
+    var b = el('button', 'header-button gf-auto-btn', 'Lançamento automático'); b.type = 'button';
     b.onclick = function () { var det = b.closest('details'); if (det) det.removeAttribute('open'); showRules(); };
     m.appendChild(b);
   }
   new MutationObserver(addMenu).observe(document.documentElement, { childList: true, subtree: true });
 
-  window.gfPay = { show: function (item, count) { try { return show(item, count); } catch (e) { return false; } }, rules: function () { showRules(); }, find: findRule };
+  window.gfPay = { show: function (item, count) { try { return show(item, count); } catch (e) { return false; } }, rules: function () { showRules(); }, refresh: function () { if (mode === 'rules') showRules(); }, find: findRule };
 })();
