@@ -1,7 +1,7 @@
 {
-  "versionCode": 9,
-  "versionName": "1.6.1",
-  "notes": "Corrige: pagamentos por aproximação da Carteira do Google agora são reconhecidos.",
+  "versionCode": 10,
+  "versionName": "1.6.2",
+  "notes": "Corrige: a leitura dos avisos do banco não para mais depois de atualizar o app. Permita o uso de bateria sem restrição quando o app pedir.",
   "minVersionCode": 1,
-  "apkUrl": "https://raw.githubusercontent.com/edukrause/gestor-financeiro/app-updates/apk/gestor-financeiro-1.6.1.apk"
+  "apkUrl": "https://raw.githubusercontent.com/edukrause/gestor-financeiro/app-updates/apk/gestor-financeiro-1.6.2.apk"
 }
