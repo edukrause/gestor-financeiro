@@ -379,6 +379,25 @@ final class Payments implements SharedPreferences.OnSharedPreferenceChangeListen
         public void clearMissed() { if (fromSiteNow()) PaymentStore.clearMissed(activity); }
 
         @JavascriptInterface
+        public String owners() { return fromSiteNow() ? new org.json.JSONArray(Payments.owners(activity)).toString() : "[]"; }
+
+        @JavascriptInterface
+        public boolean setOwners(String json) {
+            if (!fromSiteNow() || json == null || json.length() > 2000) return false;
+            try {
+                org.json.JSONArray in = new org.json.JSONArray(json), out = new org.json.JSONArray();
+                for (int i = 0; i < in.length() && out.length() < 5; i++) {
+                    String n = in.getString(i).trim();
+                    if (n.length() >= 3 && n.length() <= 80) out.put(n);
+                }
+                PaymentStore.prefs(activity).edit().putString("owners", out.toString()).apply();
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
         public void learnOwner(String name) { main.post(() -> { if (fromSite()) Payments.this.learnOwner(name); }); }
 
         @JavascriptInterface

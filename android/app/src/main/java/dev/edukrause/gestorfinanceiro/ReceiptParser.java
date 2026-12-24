@@ -67,15 +67,25 @@ final class ReceiptParser {
         else if (r.from != null && isOwner(r.from, owners)) { r.kind = "expense"; r.name = r.to != null ? r.to : "Pix enviado"; }
     }
 
+    /** Compara nomes aceitando a forma curta ("Eduardo") e a completa, sem confundir parentes de mesmo sobrenome. */
     static boolean isOwner(String name, java.util.List<String> owners) {
-        String n = " " + PaymentParser.plain(name).replaceAll("[^a-z ]", " ").replaceAll("\\s+", " ").trim() + " ";
-        for (String o : owners) {
-            String[] parts = PaymentParser.plain(o).replaceAll("[^a-z ]", " ").trim().split("\\s+");
-            int found = 0, size = 0;
-            for (String w : parts) { if (w.length() < 3) continue; size++; if (n.contains(" " + w + " ")) found++; }
-            if (size > 0 && found == size) return true;
+        java.util.List<String> n = words(name);
+        if (n.isEmpty()) return false;
+        for (String owner : owners) {
+            java.util.List<String> o = words(owner);
+            if (o.isEmpty()) continue;
+            if (n.equals(o)) return true;
+            if (n.size() == 1) { if (n.get(0).equals(o.get(0))) return true; continue; }
+            if (o.size() == 1) continue; // só o primeiro nome cadastrado: não vale para qualquer pessoa com esse nome
+            if (n.get(0).equals(o.get(0)) && (n.containsAll(o) || o.containsAll(n))) return true;
         }
         return false;
+    }
+
+    private static java.util.List<String> words(String s) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (String w : PaymentParser.plain(s == null ? "" : s).replaceAll("[^a-z ]", " ").trim().split("\\s+")) if (w.length() >= 3) out.add(w);
+        return out;
     }
 
     private static String memo(String[] lines, String[] plain) {
