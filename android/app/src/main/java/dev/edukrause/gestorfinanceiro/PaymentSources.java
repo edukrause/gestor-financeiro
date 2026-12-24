@@ -4,18 +4,15 @@ import android.content.Context;
 
 import org.json.JSONObject;
 
-/** Quais avisos o app lê: Nubank, carteira digital e outros bancos, cada um com entradas e saídas. */
+/** Quais avisos o app lê: bancos (qualquer um) e carteira digital, cada um com entradas e saídas. */
 final class PaymentSources {
-    static final String KEY = "sources";
-    static final String NUBANK = "com.nu.production";
-    static final String[] IDS = {"nubank", "wallet", "other"};
+    static final String KEY = "sources2";
+    static final String[] IDS = {"bank", "wallet"};
 
     private PaymentSources() {}
 
     static String of(String pkg) {
-        if (NUBANK.equals(pkg)) return "nubank";
-        if (PaymentParser.isWallet(pkg)) return "wallet";
-        return "other";
+        return PaymentParser.isWallet(pkg) ? "wallet" : "bank";
     }
 
     static JSONObject read(Context c) {
@@ -36,9 +33,8 @@ final class PaymentSources {
     private static JSONObject defaults() {
         try {
             return new JSONObject()
-                .put("nubank", new JSONObject().put("income", true).put("expense", true))
-                .put("wallet", new JSONObject().put("income", true).put("expense", true))
-                .put("other", new JSONObject().put("income", false).put("expense", false));
+                .put("bank", new JSONObject().put("income", true).put("expense", true))
+                .put("wallet", new JSONObject().put("income", true).put("expense", true));
         } catch (Exception e) {
             return new JSONObject();
         }
