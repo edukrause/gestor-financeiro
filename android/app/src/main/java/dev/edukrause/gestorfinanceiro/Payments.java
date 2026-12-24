@@ -66,8 +66,44 @@ final class Payments implements SharedPreferences.OnSharedPreferenceChangeListen
         }).start();
     }
 
+    /** Se a leitura está permitida mas desligada (comum depois de atualizar o app), pede para religar. */
+    private void rebind() {
+        if (!enabled()) return;
+        try {
+            android.service.notification.NotificationListenerService.requestRebind(new ComponentName(activity, PaymentListener.class));
+        } catch (Exception ignored) { }
+    }
+
+    boolean batteryOk() {
+        android.os.PowerManager pm = (android.os.PowerManager) activity.getSystemService(android.content.Context.POWER_SERVICE);
+        return pm == null || pm.isIgnoringBatteryOptimizations(activity.getPackageName());
+    }
+
+    @android.annotation.SuppressLint("BatteryLife")
+    private void askBattery() {
+        try {
+            activity.startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                android.net.Uri.parse("package:" + activity.getPackageName())));
+        } catch (Exception e) {
+            try { activity.startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); } catch (Exception ignored) { }
+        }
+    }
+
+    String status() {
+        SharedPreferences p = PaymentStore.prefs(activity);
+        try {
+            return new JSONObject().put("enabled", enabled()).put("battery", batteryOk())
+                .put("connectedAt", p.getLong("connectedAt", 0)).put("disconnectedAt", p.getLong("disconnectedAt", 0))
+                .put("lastSeenAt", p.getLong("lastSeenAt", 0)).put("lastSeenApp", p.getString("lastSeenApp", ""))
+                .put("version", BuildConfig.VERSION_NAME).toString();
+        } catch (Exception e) {
+            return "{}";
+        }
+    }
+
     void onResume() {
         resumed = true;
+        rebind();
         PaymentStore.prefs(activity).registerOnSharedPreferenceChangeListener(this);
         main.removeCallbacks(next);
         main.postDelayed(next, 1200);
@@ -104,6 +140,7 @@ final class Payments implements SharedPreferences.OnSharedPreferenceChangeListen
             if (items.isEmpty()) {
                 if (showing != null) { WebDialog.close(web, BRIDGE); showing = null; }
                 if (!enabled()) maybeAskToEnable();
+                else if (!batteryOk()) maybeAskBattery();
                 return;
             }
             show(items.get(0), items.size());
@@ -156,6 +193,17 @@ final class Payments implements SharedPreferences.OnSharedPreferenceChangeListen
             new String[][]{{"notnow", "Agora não", ""}, {"enable", "Ativar", "main"}}, "notnow", ok -> { if (!ok) prompting = false; });
     }
 
+    private void maybeAskBattery() {
+        SharedPreferences prefs = PaymentStore.prefs(activity);
+        if (System.currentTimeMillis() - prefs.getLong("batteryAskedAt", 0) < ASK_AGAIN_MS) return;
+        prompting = true;
+        WebDialog.show(web, BRIDGE, "battery", "Manter a leitura ligada",
+            "Para o Android não desligar a leitura dos avisos do banco com o app fechado, permita que o Gestor Financeiro "
+            + "funcione sem restrição de bateria.\n\nEm celulares Xiaomi, Redmi e POCO, também ative \"Início automático\" "
+            + "em Configurações > Apps > Gestor Financeiro.", null, null,
+            new String[][]{{"battery-no", "Agora não", ""}, {"battery", "Permitir", "main"}}, "battery-no", ok -> { if (!ok) prompting = false; });
+    }
+
     private void enable() {
         PaymentStore.prefs(activity).edit().putLong("askedAt", System.currentTimeMillis()).apply();
         prompting = false;
@@ -181,6 +229,13 @@ final class Payments implements SharedPreferences.OnSharedPreferenceChangeListen
     private void action(String id, String value) {
         switch (id) {
             case "enable": enable(); break;
+            case "battery":
+            case "battery-no":
+                PaymentStore.prefs(activity).edit().putLong("batteryAskedAt", System.currentTimeMillis()).apply();
+                prompting = false;
+                WebDialog.close(web, BRIDGE);
+                if ("battery".equals(id)) askBattery();
+                break;
             case "notnow":
                 PaymentStore.prefs(activity).edit().putLong("askedAt", System.currentTimeMillis()).apply();
                 prompting = false;
@@ -275,6 +330,12 @@ final class Payments implements SharedPreferences.OnSharedPreferenceChangeListen
 
         @JavascriptInterface
         public void clearMissed() { if (fromSiteNow()) PaymentStore.clearMissed(activity); }
+
+        @JavascriptInterface
+        public String status() { return fromSiteNow() ? Payments.this.status() : "{}"; }
+
+        @JavascriptInterface
+        public void battery() { main.post(() -> { if (fromSite()) askBattery(); }); }
 
         @JavascriptInterface
         public boolean enabled() { return Payments.this.enabled(); }

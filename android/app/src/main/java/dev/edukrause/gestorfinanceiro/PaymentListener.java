@@ -33,9 +33,23 @@ public class PaymentListener extends NotificationListenerService {
         "com.twitter.android", "com.zhiliaoapp.musically", "com.google.android.youtube", "com.android.chrome"));
 
     @Override
+    public void onListenerConnected() {
+        PaymentStore.prefs(this).edit().putLong("connectedAt", System.currentTimeMillis()).apply();
+    }
+
+    @Override
+    public void onListenerDisconnected() {
+        PaymentStore.prefs(this).edit().putLong("disconnectedAt", System.currentTimeMillis()).apply();
+        // Pede ao Android para voltar a ligar a leitura (ele desliga, por exemplo, depois de atualizar o app).
+        try { requestRebind(new android.content.ComponentName(this, PaymentListener.class)); } catch (Exception ignored) { }
+    }
+
+    @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
         try {
             String pkg = sbn.getPackageName();
+            if (pkg != null && !pkg.equals(getPackageName()) && !"android".equals(pkg))
+                PaymentStore.prefs(this).edit().putLong("lastSeenAt", System.currentTimeMillis()).putString("lastSeenApp", appName(pkg)).apply();
             if (pkg == null || pkg.equals(getPackageName()) || SKIP.contains(pkg)) return;
             Notification n = sbn.getNotification();
             if (n == null || (n.flags & Notification.FLAG_GROUP_SUMMARY) != 0 || (n.flags & Notification.FLAG_ONGOING_EVENT) != 0) return;
