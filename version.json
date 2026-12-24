@@ -1,7 +1,7 @@
 {
-  "versionCode": 10,
-  "versionName": "1.6.2",
-  "notes": "Corrige: a leitura dos avisos do banco não para mais depois de atualizar o app. Permita o uso de bateria sem restrição quando o app pedir.",
+  "versionCode": 11,
+  "versionName": "1.7.0",
+  "notes": "Novo: chaves para ligar e desligar entradas e saídas do Nubank e da carteira digital. Menu ⋯ > Lançamento automático.",
   "minVersionCode": 1,
-  "apkUrl": "https://raw.githubusercontent.com/edukrause/gestor-financeiro/app-updates/apk/gestor-financeiro-1.6.2.apk"
+  "apkUrl": "https://raw.githubusercontent.com/edukrause/gestor-financeiro/app-updates/apk/gestor-financeiro-1.7.0.apk"
 }
