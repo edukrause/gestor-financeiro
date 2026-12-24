@@ -52,9 +52,12 @@ final class Payments implements SharedPreferences.OnSharedPreferenceChangeListen
             String msg = null;
             try {
                 ReceiptParser.Result r = ReceiptParser.parse(ReceiptReader.read(app, intent));
+                if (r != null) ReceiptParser.orient(r, owners(app));
+                JSONObject extra = new JSONObject();
+                if (r != null) extra.put("to", r.to == null ? "" : r.to).put("from", r.from == null ? "" : r.from).put("memo", r.memo == null ? "" : r.memo);
                 if (r == null) msg = "Não encontrei o valor nesse comprovante.";
                 else if (PaymentStore.add(app, new PaymentParser.Result(r.kind, r.cents, r.name), "receipt", "Comprovante",
-                        System.currentTimeMillis(), r.date) == null) msg = "Esse pagamento já estava na fila.";
+                        System.currentTimeMillis(), r.date, "", extra) == null) msg = "Esse pagamento já estava na fila.";
             } catch (Throwable e) {
                 msg = "Não consegui ler esse comprovante.";
             }
@@ -121,6 +124,25 @@ final class Payments implements SharedPreferences.OnSharedPreferenceChangeListen
         }
     }
 
+    /** Nomes do dono do celular, aprendidos nos comprovantes. */
+    static List<String> owners(android.content.Context c) {
+        List<String> out = new java.util.ArrayList<>();
+        try {
+            org.json.JSONArray a = new org.json.JSONArray(PaymentStore.prefs(c).getString("owners", "[]"));
+            for (int i = 0; i < a.length(); i++) out.add(a.getString(i));
+        } catch (Exception ignored) { }
+        return out;
+    }
+
+    private void learnOwner(String name) {
+        if (name == null || name.trim().length() < 3 || name.length() > 80) return;
+        List<String> list = owners(activity);
+        if (ReceiptParser.isOwner(name, list)) return;
+        list.add(0, name.trim());
+        while (list.size() > 5) list.remove(list.size() - 1);
+        PaymentStore.prefs(activity).edit().putString("owners", new org.json.JSONArray(list).toString()).apply();
+    }
+
     void onResume() {
         resumed = true;
         rebind();
@@ -174,7 +196,10 @@ final class Payments implements SharedPreferences.OnSharedPreferenceChangeListen
         try {
             JSONObject item = new JSONObject().put("id", p.id).put("kind", p.kind).put("cents", p.cents)
                 .put("description", p.description).put("date", p.date).put("app", p.app).put("at", p.at)
-                .put("note", p.note).put("unsure", p.unsure);
+                .put("note", p.note).put("unsure", p.unsure)
+                .put("to", p.to).put("from", p.from).put("memo", p.memo)
+                .put("toIsOwner", !p.to.isEmpty() && ReceiptParser.isOwner(p.to, owners(activity)))
+                .put("fromIsOwner", !p.from.isEmpty() && ReceiptParser.isOwner(p.from, owners(activity)));
             showing = p.id;
             web.evaluateJavascript("window.gfPay?window.gfPay.show(" + item + "," + count + "):false", r -> {
                 if ("true".equals(r)) return;
@@ -352,6 +377,9 @@ final class Payments implements SharedPreferences.OnSharedPreferenceChangeListen
 
         @JavascriptInterface
         public void clearMissed() { if (fromSiteNow()) PaymentStore.clearMissed(activity); }
+
+        @JavascriptInterface
+        public void learnOwner(String name) { main.post(() -> { if (fromSite()) Payments.this.learnOwner(name); }); }
 
         @JavascriptInterface
         public String sources() { return fromSiteNow() ? Payments.this.sources() : "{}"; }

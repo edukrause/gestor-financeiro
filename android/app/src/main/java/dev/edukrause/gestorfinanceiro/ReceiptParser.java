@@ -8,11 +8,18 @@ import java.util.regex.Pattern;
 /** Lê o texto de um comprovante (Pix, transferência, boleto) compartilhado com o app. */
 final class ReceiptParser {
     static final class Result {
-        final String kind, name, date;
+        String kind, name;
+        final String date, to, from, memo;   // to: quem recebeu; from: quem pagou; memo: descrição do Pix
         final long cents;
-        Result(String kind, long cents, String name, String date) { this.kind = kind; this.cents = cents; this.name = name; this.date = date; }
-        @Override public String toString() { return kind + " " + cents + " \"" + name + "\" " + date; }
+        Result(String kind, long cents, String name, String date, String to, String from, String memo) {
+            this.kind = kind; this.cents = cents; this.name = name; this.date = date; this.to = to; this.from = from; this.memo = memo;
+        }
+        @Override public String toString() {
+            return kind + " " + cents + " \"" + name + "\" " + date + " para=" + to + " de=" + from + " desc=" + memo;
+        }
     }
+
+    private static final Pattern MEMO = Pattern.compile("^(descricao|mensagem|motivo|informacao para o recebedor|observacao)\\b\\s*:?\\s*(.*)$");
 
     private static final Pattern AMOUNT = Pattern.compile("R\\$\\s*(\\d{1,3}(?:\\.\\d{3})+,\\d{2}|\\d+,\\d{2})");
     /** Começo do bloco de quem recebeu o dinheiro. */
@@ -45,10 +52,43 @@ final class ReceiptParser {
 
         boolean income = all.contains("pix recebido") || all.contains("voce recebeu") || all.contains("transferencia recebida")
             || all.contains("comprovante de recebimento");
-        String name = block(lines, plain, income ? FROM : TO);
-        if (name == null && !income) name = block(lines, plain, LABEL_NAME);
+        String to = block(lines, plain, TO), from = block(lines, plain, FROM);
+        if (to == null && from == null) { if (income) from = block(lines, plain, LABEL_NAME); else to = block(lines, plain, LABEL_NAME); }
+        String name = income ? from : to;
         if (name == null) name = all.contains("boleto") ? "Pagamento de boleto" : income ? "Pix recebido" : "Pix enviado";
-        return new Result(income ? "income" : "expense", cents, name, date(all));
+        return new Result(income ? "income" : "expense", cents, name, date(all), to, from, memo(lines, plain));
+    }
+
+    /** Lado do dono do celular: se ele recebeu, é entrada e a origem é quem pagou; se pagou, é saída. */
+    static void orient(Result r, java.util.List<String> owners) {
+        if (owners == null || owners.isEmpty()) return;
+        if (r.to != null && r.from != null && isOwner(r.to, owners) && isOwner(r.from, owners)) return; // entre contas próprias
+        if (r.to != null && isOwner(r.to, owners)) { r.kind = "income"; r.name = r.from != null ? r.from : "Pix recebido"; }
+        else if (r.from != null && isOwner(r.from, owners)) { r.kind = "expense"; r.name = r.to != null ? r.to : "Pix enviado"; }
+    }
+
+    static boolean isOwner(String name, java.util.List<String> owners) {
+        String n = " " + PaymentParser.plain(name).replaceAll("[^a-z ]", " ").replaceAll("\\s+", " ").trim() + " ";
+        for (String o : owners) {
+            String[] parts = PaymentParser.plain(o).replaceAll("[^a-z ]", " ").trim().split("\\s+");
+            int found = 0, size = 0;
+            for (String w : parts) { if (w.length() < 3) continue; size++; if (n.contains(" " + w + " ")) found++; }
+            if (size > 0 && found == size) return true;
+        }
+        return false;
+    }
+
+    private static String memo(String[] lines, String[] plain) {
+        for (int i = 0; i < lines.length; i++) {
+            Matcher m = MEMO.matcher(plain[i]);
+            if (!m.find()) continue;
+            String v = cut(lines[i], plain[i].length() - m.group(2).length());
+            if (v.isEmpty() && i + 1 < lines.length) v = lines[i + 1];
+            String pv = PaymentParser.plain(v);
+            if (v.isEmpty() || v.length() > 120 || pv.matches("^(data|hora|id|valor|tipo|identificador|codigo).*")) continue;
+            return clean(v);
+        }
+        return null;
     }
 
     private static long amount(String[] lines, String[] plain) {

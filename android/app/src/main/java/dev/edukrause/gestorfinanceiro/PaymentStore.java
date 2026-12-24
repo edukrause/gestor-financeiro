@@ -17,13 +17,14 @@ final class PaymentStore {
     private static final int MAX = 30;
 
     static final class Item {
-        final String id, kind, description, date, app, note;
+        final String id, kind, description, date, app, note, to, from, memo;
         final long cents, at;
         final boolean unsure;
         Item(JSONObject o) {
             id = o.optString("id"); kind = o.optString("kind"); description = o.optString("description");
             date = o.optString("date"); app = o.optString("app"); cents = o.optLong("cents"); at = o.optLong("at");
             note = o.optString("note"); unsure = o.optBoolean("unsure");
+            to = o.optString("to"); from = o.optString("from"); memo = o.optString("memo");
         }
     }
 
@@ -42,6 +43,11 @@ final class PaymentStore {
 
     /** note: texto original do aviso, mostrado na janela para conferir. */
     static synchronized String add(Context c, PaymentParser.Result r, String pkg, String app, long at, String date, String note) {
+        return add(c, r, pkg, app, at, date, note, null);
+    }
+
+    static synchronized String add(Context c, PaymentParser.Result r, String pkg, String app, long at, String date, String note,
+                                   JSONObject extra) {
         JSONArray list = read(c);
         try {
             for (int i = 0; i < list.length(); i++) {
@@ -60,6 +66,7 @@ final class PaymentStore {
                 .put("kind", r.kind).put("cents", r.cents).put("description", r.description)
                 .put("date", date).put("app", app).put("pkg", pkg).put("at", at)
                 .put("note", note == null ? "" : note.length() > 300 ? note.substring(0, 300) : note).put("unsure", r.unsure);
+            if (extra != null) for (java.util.Iterator<String> k = extra.keys(); k.hasNext(); ) { String n = k.next(); o.put(n, extra.get(n)); }
             list.put(o);
             while (list.length() > MAX) list.remove(0);
             save(c, list);
