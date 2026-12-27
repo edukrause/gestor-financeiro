@@ -19,7 +19,7 @@ final class ReceiptParser {
         }
     }
 
-    private static final Pattern MEMO = Pattern.compile("^(descricao|mensagem|motivo|informacao para o recebedor|observacao)\\b\\s*:?\\s*(.*)$");
+    private static final Pattern MEMO = Pattern.compile("^(descricao(?: d[eo] (?:pagamento(?: original)?|pix|transferencia))?|mensagem|motivo|informacao para o recebedor|observacao)\\b\\s*:?\\s*(.*)$");
 
     private static final Pattern AMOUNT = Pattern.compile("R\\$\\s*(\\d{1,3}(?:\\.\\d{3})+,\\d{2}|\\d+,\\d{2})");
     /** Começo do bloco de quem recebeu o dinheiro. */
@@ -56,7 +56,7 @@ final class ReceiptParser {
         if (to == null && from == null) { if (income) from = block(lines, plain, LABEL_NAME); else to = block(lines, plain, LABEL_NAME); }
         String name = income ? from : to;
         if (name == null) name = all.contains("boleto") ? "Pagamento de boleto" : income ? "Pix recebido" : "Pix enviado";
-        return new Result(income ? "income" : "expense", cents, name, date(all), to, from, memo(lines, plain));
+        return new Result(income ? "income" : "expense", cents, name, date(plain), to, from, memo(lines, plain));
     }
 
     /** Lado do dono do celular: se ele recebeu, é entrada e a origem é quem pagou; se pagou, é saída. */
@@ -148,11 +148,22 @@ final class ReceiptParser {
 
     private static String clean(String s) { return s.replaceAll("^[:\\-–\\s]+|[:\\-–\\s]+$", "").replaceAll("\\s+", " "); }
 
-    private static String date(String all) {
-        Matcher m = DATE_NUM.matcher(all);
-        if (m.find()) return valid(m.group(3), m.group(2), m.group(1));
-        m = DATE_TXT.matcher(all);
-        if (m.find()) return valid(m.group(3), String.valueOf(MONTHS.indexOf(m.group(2)) / 3 + 1), m.group(1));
+    /** Datas que não são a do pagamento. */
+    private static final Pattern OTHER_DATE = Pattern.compile("^(expiracao|expira|vencimento|vence|validade|valido|data d[eo] (?:vencimento|expiracao|validade)).*");
+
+    /** Primeira data do comprovante, em número ou por extenso, sem contar expiração e vencimento. */
+    private static String date(String[] plain) {
+        boolean skip = false;
+        for (String line : plain) {
+            if (line.isEmpty()) continue;
+            boolean other = OTHER_DATE.matcher(line).matches();
+            Matcher n = DATE_NUM.matcher(line), t = DATE_TXT.matcher(line);
+            boolean num = n.find(), txt = t.find();
+            if (!num && !txt) { skip = other; continue; } // o rótulo pode estar na linha de cima
+            if (other || skip) { skip = false; continue; }
+            if (num) return valid(n.group(3), n.group(2), n.group(1));
+            return valid(t.group(3), String.valueOf(MONTHS.indexOf(t.group(2)) / 3 + 1), t.group(1));
+        }
         return today();
     }
 
