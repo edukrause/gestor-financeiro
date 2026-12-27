@@ -181,13 +181,20 @@
         var sw = el('div', 'gf-source-switches');
         [['income', 'Entradas'], ['expense', 'Saídas']].forEach(function (k) {
           var l = el('label', 'gf-switch'), c = el('input'); c.type = 'checkbox'; c.setAttribute('role', 'switch');
-          c.checked = !!(src.access && src.sources[sr[0]] && src.sources[sr[0]][k[0]]);
+          c.checked = !!((src.access || src.lost) && src.sources[sr[0]] && src.sources[sr[0]][k[0]]);
           c.setAttribute('aria-label', k[1] + ' de ' + sr[1]);
           c.onchange = function () { B().setSource(sr[0], k[0], c.checked); setTimeout(function () { if (mode === 'rules') showRules(); }, 400); };
           l.appendChild(c); l.appendChild(el('span', null, k[1])); sw.appendChild(l);
         });
         row.appendChild(sw); box2.appendChild(row);
       });
+      if (src.lost && !src.access) {
+        var lw = el('div'); lw.style.cssText = 'margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:var(--radius);display:grid;gap:8px';
+        lw.appendChild(el('strong', null, '⚠ Leitura pausada'));
+        lw.appendChild(el('span', null, 'O Android tirou a permissão de ler as notificações. Suas escolhas continuam salvas; é só ativar de novo.')).style.fontSize = '.9em';
+        var lb = el('button', 'header-button button-main', 'Ativar'); lb.type = 'button'; lb.style.justifySelf = 'start';
+        lb.onclick = function () { close(); B().enable(); }; lw.appendChild(lb); d.appendChild(lw);
+      }
       d.appendChild(box2);
     }
     var st = {};
