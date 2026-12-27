@@ -55,10 +55,42 @@
     if (value != null && opts.some(function (o) { return o[0] === value; })) s.value = value;
     return s;
   }
+  // ---------- campo Categoria com a opção de criar uma nova ----------
+  var NEW = '__nova__';
+  function categoryField(form, value, alive) {
+    var sel = field(form, 'Categoria', categorySelect(categories || [], value));
+    var name = field(form, 'Nome da nova categoria', input('', 60)), box = name.parentNode;
+    name.placeholder = 'Ex.: Farmácia';
+    function sync(focus) { box.hidden = sel.value !== NEW; box.style.display = box.hidden ? 'none' : ''; if (focus && !box.hidden) setTimeout(function () { name.focus(); }, 300); }
+    function bind() { sel.onchange = function () { sync(true); }; sync(false); }
+    bind();
+    loadCategories().then(function (list) {
+      if (!alive()) return;
+      var n = categorySelect(list, sel.value); sel.replaceWith(n); sel = n; bind();
+    });
+    return {
+      get: function () { return sel.value; },
+      set: function (v) { if (!v || [].some.call(sel.options, function (o) { return o.value === v; })) sel.value = v || ''; sync(false); },
+      // Cria a categoria, se for o caso, e responde o nome para gravar no lançamento.
+      resolve: function () {
+        if (sel.value !== NEW) return Promise.resolve(sel.value);
+        var v = name.value.trim().replace(/\s+/g, ' ');
+        if (!v || v.indexOf('›') >= 0) { name.focus(); return Promise.reject(new Error(v ? 'Não use “›” no nome da categoria.' : 'Escreva o nome da nova categoria.')); }
+        var same = (categories || []).filter(function (c) { return norm(c) === norm(v); })[0];
+        if (same) return Promise.resolve(same);
+        return fetch('/api/categories', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ group: v, subgroup: '' }) })
+          .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) {
+            if (!r.ok) throw new Error(r.status === 401 ? 'Entre na sua conta e tente de novo.' : j.error || 'Não foi possível criar a categoria.');
+            categories = (categories || []).concat(v).sort(function (a, b) { return a.localeCompare(b, 'pt-BR'); });
+            return v;
+          }); });
+      },
+    };
+  }
   function categorySelect(list, value) {
-    var opts = [['', 'Sem categoria']];
+    var opts = [['', 'Sem categoria'], [NEW, '+ Criar categoria']];
     list.forEach(function (c) { opts.push([c, c.indexOf('›') > 0 ? '   ' + c.split('›')[1].trim() + '  (' + c.split('›')[0].trim() + ')' : c]); });
-    if (value && list.indexOf(value) < 0) opts.push([value, value]);
+    if (value && value !== NEW && list.indexOf(value) < 0) opts.push([value, value]);
     return select(opts, value || '');
   }
   function walletSelect(v) { return select([['cash', 'Dinheiro'], ['meal_allowance', 'Vale-alimentação']], v || 'cash'); }
@@ -119,18 +151,13 @@
       var other = kindSel.value === 'income' ? item.from : item.to;
       var r2 = findRule({ description: other, kind: kindSel.value });
       orig.value = r2 && r2.origin ? r2.origin : other;
-      if (r2 && r2.category) { var opt = [].some.call(cat.options, function (o) { return o.value === r2.category; }); if (opt) cat.value = r2.category; }
-      else cat.value = '';
+      if (cat.get() !== NEW) cat.set(r2 && r2.category ? r2.category : '');
       rule = r2;
     };
     desc.placeholder = 'O que foi? Ex.: almoço, aluguel';
-    var cat = field(f, 'Categoria', categorySelect(categories || [], rule ? rule.category : ''));
+    var cat = categoryField(f, rule ? rule.category : '', function () { return mode === 'pay' && d.dataset.id === item.id; });
     var wal = field(f, 'Carteira', walletSelect(rule ? rule.source : 'cash'));
     var err = errorIn(f);
-    loadCategories().then(function (list) {
-      if (mode !== 'pay' || d.dataset.id !== item.id) return;
-      var v = cat.value, n = categorySelect(list, v); cat.replaceWith(n); cat = n;
-    });
     d.__cancel = function () { close(); B().later(); };
     var a = actions(f, [{ label: 'Ignorar', run: function () { close(); B().ignore(item.id); } }, { label: 'Lançar', main: true }]);
     var busy = false;
@@ -140,9 +167,13 @@
       var origin = orig.value.trim().replace(/\s+/g, ' ');
       if (!description) { err.textContent = 'Escreva a descrição.'; err.hidden = false; desc.focus(); return; }
       busy = true; a.querySelectorAll('button').forEach(function (b) { b.disabled = true; }); err.hidden = true;
-      fetch('/api/transactions', {
-        method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ kind: kindSel.value, description: description, origin: origin, date: item.date, amount: item.cents / 100, fixed: false, category: cat.value, source: wal.value }),
+      var category = '';
+      cat.resolve().then(function (c) {
+        category = c;
+        return fetch('/api/transactions', {
+          method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ kind: kindSel.value, description: description, origin: origin, date: item.date, amount: item.cents / 100, fixed: false, category: category, source: wal.value }),
+        });
       }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return [r.status, j]; }); })
         .then(function (res) {
           if (res[0] === 201 || res[0] === 200) {
@@ -150,7 +181,7 @@
             var raw = both ? (kindSel.value === 'income' ? item.from : item.to) : item.description;
             // Origem nova com categoria escolhida: guarda sozinho (não mexe nas já cadastradas nem em nomes genéricos).
             var generic = /^(pix (recebido|enviado)|transferencia (recebida|enviada)|pagamento( de boleto)?|compra no cartao|entrada)$/.test(norm(raw));
-            if (!rule && cat.value && !item.unsure && !generic) upsert({ match: rule ? rule.match : raw, kind: rule ? rule.kind : 'any', origin: origin || raw, category: cat.value, source: wal.value });
+            if (!rule && category && !item.unsure && !generic) upsert({ match: rule ? rule.match : raw, kind: rule ? rule.kind : 'any', origin: origin || raw, category: category, source: wal.value });
             close(); B().done(item.id); return;
           }
           throw new Error(res[0] === 401 ? 'Entre na sua conta e tente de novo.' : (res[1] && res[1].error) || 'Não foi possível lançar.');
@@ -282,10 +313,9 @@
     var match = field(f, 'Nome que aparece no aviso do banco', input(r ? r.match : '', 80));
     match.placeholder = 'Se ficar vazio, usa a origem';
     var kind = field(f, 'Vale para', select([['any', 'Entradas e saídas'], ['income', 'Só entradas'], ['expense', 'Só saídas']], r ? r.kind : 'any'));
-    var cat = field(f, 'Categoria', categorySelect(categories || [], r ? r.category : ''));
+    var cat = categoryField(f, r ? r.category : '', function () { return mode === 'rule' && f.isConnected; });
     var wal = field(f, 'Carteira', walletSelect(r ? r.source : 'cash'));
     var err = errorIn(f);
-    loadCategories().then(function (list) { if (mode !== 'rule') return; var n = categorySelect(list, cat.value); cat.replaceWith(n); cat = n; });
     d.__cancel = showRules;
     var btns = [{ label: 'Cancelar', run: showRules }, { label: 'Salvar', main: true }];
     if (r) btns.unshift({ label: 'Excluir', run: function () {
@@ -293,12 +323,17 @@
     } });
     var a = actions(f, btns);
     if (r) a.firstChild.style.marginRight = 'auto';
+    var busy = false;
     f.onsubmit = function (e) {
       e.preventDefault();
       var o = orig.value.trim().replace(/\s+/g, ' '), m = match.value.trim().replace(/\s+/g, ' ') || o;
       if (!o) { err.textContent = 'Informe a origem.'; err.hidden = false; orig.focus(); return; }
-      upsert({ match: m, kind: kind.value, origin: o, category: cat.value, source: wal.value }, r ? r.match : null, r ? r.kind : null);
-      showRules();
+      if (busy) return; busy = true; err.hidden = true;
+      cat.resolve().then(function (category) {
+        if (!f.isConnected) return;
+        upsert({ match: m, kind: kind.value, origin: o, category: category, source: wal.value }, r ? r.match : null, r ? r.kind : null);
+        showRules();
+      }).catch(function (x) { busy = false; err.textContent = x instanceof TypeError ? 'Sem conexão. Tente de novo.' : x.message; err.hidden = false; });
     };
   }
 
