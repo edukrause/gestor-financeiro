@@ -99,4 +99,59 @@ public class PaymentListenerTest {
         l.onNotificationPosted(sbn("com.whatsapp", 1, "Ana", "Pix de R$ 50,00 enviado", null, 0, System.currentTimeMillis()));
         assertTrue(PaymentStore.all(c).isEmpty());
     }
+
+    // ---------- depois de atualizar o app ----------
+    void access(boolean on) {
+        android.provider.Settings.Secure.putString(c.getContentResolver(), "enabled_notification_listeners",
+            on ? "outro.app/.X:" + new android.content.ComponentName(c, PaymentListener.class).flattenToString() : "outro.app/.X");
+    }
+    void updated() {
+        new UpdatedReceiver().onReceive(c, new android.content.Intent(android.content.Intent.ACTION_MY_PACKAGE_REPLACED));
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(5));
+    }
+    int notices() {
+        return Shadows.shadowOf((android.app.NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE)).size();
+    }
+    int component() {
+        return c.getPackageManager().getComponentEnabledSetting(new android.content.ComponentName(c, PaymentListener.class));
+    }
+
+    @Test public void updateKeepsAccessAndRestartsReading() {
+        access(true);
+        updated();
+        assertEquals(android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED, component()); // desligou e ligou
+        assertEquals(0, notices());
+    }
+
+    @Test public void updateLostAccessKeepsChoicesAndWarns() {
+        access(true);
+        PaymentSources.set(c, "bank", "income", false);
+        l.onListenerConnected();
+        PaymentListener.running = null;
+        access(false);
+        updated();
+        assertTrue(PaymentListener.lostAccess(c));
+        assertEquals(1, notices());
+        assertEquals(false, PaymentSources.allowed(c, BANK, "income"));
+        assertEquals(true, PaymentSources.allowed(c, BANK, "expense"));
+        access(true);
+        assertEquals(false, PaymentListener.lostAccess(c));
+    }
+
+    @Test public void updateStaysQuietWhenNeverAllowedOrTurnedOff() {
+        access(false);
+        updated();
+        assertEquals(0, notices());
+        PaymentStore.prefs(c).edit().putBoolean("hadAccess", true).commit();
+        for (String id : new String[]{"bank", "wallet"}) for (String k : new String[]{"income", "expense"}) PaymentSources.set(c, id, k, false);
+        updated();
+        assertEquals(0, notices());
+    }
+
+    @Test public void disabledComponentIsRestored() {
+        c.getPackageManager().setComponentEnabledSetting(new android.content.ComponentName(c, PaymentListener.class),
+            android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED, android.content.pm.PackageManager.DONT_KILL_APP);
+        PaymentListener.ensureComponent(c);
+        assertEquals(android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED, component());
+    }
 }

@@ -6,6 +6,7 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
@@ -36,10 +37,56 @@ public class PaymentListener extends NotificationListenerService {
     static volatile PaymentListener running;
     private static final long SCAN_MAX_AGE_MS = 24L * 60 * 60 * 1000;
 
+    /** O usuário permitiu a leitura das notificações na tela do Android? */
+    static boolean hasAccess(Context c) {
+        String flat = android.provider.Settings.Secure.getString(c.getContentResolver(), "enabled_notification_listeners");
+        if (flat == null) return false;
+        android.content.ComponentName me = new android.content.ComponentName(c, PaymentListener.class);
+        for (String one : flat.split(":")) if (me.equals(android.content.ComponentName.unflattenFromString(one))) return true;
+        return false;
+    }
+
+    /** Já teve permissão e o Android tirou (acontece em alguns aparelhos ao atualizar). */
+    static boolean lostAccess(Context c) {
+        SharedPreferences p = PaymentStore.prefs(c);
+        if (hasAccess(c)) {
+            if (!p.getBoolean("hadAccess", false)) p.edit().putBoolean("hadAccess", true).apply();
+            return false;
+        }
+        return p.getBoolean("hadAccess", p.contains("connectedAt")); // connectedAt: gravado pelas versões antigas
+    }
+
+    /**
+     * Faz o Android ligar a leitura de novo sem o usuário mexer em nada. O requestRebind só vale depois de um
+     * requestUnbind; quando a ligação cai numa atualização, é preciso desligar e ligar o componente do serviço.
+     */
+    static void kick(Context c) {
+        if (running != null || !hasAccess(c) || !PaymentSources.anyOn(c)) return;
+        android.content.ComponentName me = new android.content.ComponentName(c, PaymentListener.class);
+        PackageManager pm = c.getPackageManager();
+        try {
+            pm.setComponentEnabledSetting(me, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
+        } catch (Exception ignored) {
+        } finally {
+            ensureComponent(c);
+        }
+        try { requestRebind(me); } catch (Exception ignored) { }
+    }
+
+    /** O serviço nunca pode ficar desativado (ex.: app fechado no meio do kick). */
+    static void ensureComponent(Context c) {
+        android.content.ComponentName me = new android.content.ComponentName(c, PaymentListener.class);
+        PackageManager pm = c.getPackageManager();
+        try {
+            if (pm.getComponentEnabledSetting(me) == PackageManager.COMPONENT_ENABLED_STATE_DISABLED)
+                pm.setComponentEnabledSetting(me, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP);
+        } catch (Exception ignored) { }
+    }
+
     @Override
     public void onListenerConnected() {
         running = this;
-        PaymentStore.prefs(this).edit().putLong("connectedAt", System.currentTimeMillis()).apply();
+        PaymentStore.prefs(this).edit().putBoolean("hadAccess", true).putLong("connectedAt", System.currentTimeMillis()).apply();
         if (!PaymentSources.anyOn(this)) { stop(); return; }
         scan();
     }
@@ -160,15 +207,44 @@ public class PaymentListener extends NotificationListenerService {
         return "R$ " + String.format(new Locale("pt", "BR"), "%,.2f", cents / 100.0);
     }
 
+    private static void channel(NotificationManager nm) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || nm.getNotificationChannel(CHANNEL) != null) return;
+        NotificationChannel ch = new NotificationChannel(CHANNEL, "Pagamentos detectados", NotificationManager.IMPORTANCE_DEFAULT);
+        ch.setDescription("Avisa quando um pagamento ou recebimento pode ser lançado.");
+        nm.createNotificationChannel(ch);
+    }
+
+    /** A atualização derrubou a permissão: avisa na hora, sem esperar o próximo pagamento se perder. */
+    static void notifyLost(Context c) {
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        channel(nm);
+        PendingIntent pi = PendingIntent.getActivity(c, 2, accessSettings(c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        Notification.Builder b = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+            ? new Notification.Builder(c, CHANNEL) : new Notification.Builder(c);
+        String text = "A atualização desligou a leitura dos pagamentos. Toque para ativar de novo; suas escolhas continuam salvas.";
+        b.setSmallIcon(R.drawable.ic_stat).setColor(0xFF2563EB).setContentTitle("Ative a leitura dos avisos").setContentText(text)
+            .setStyle(new Notification.BigTextStyle().bigText(text)).setContentIntent(pi).setAutoCancel(true);
+        try { nm.notify(7002, b.build()); } catch (SecurityException ignored) { }
+    }
+
+    /** Tela do Android que libera a leitura: direto na chave deste app quando o aparelho tem essa tela. */
+    static Intent accessSettings(Context c) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Intent i = new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                    new android.content.ComponentName(c, PaymentListener.class).flattenToString());
+            if (i.resolveActivity(c.getPackageManager()) != null) return i;
+        }
+        return new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
+    }
+
     /** Avisa que há um pagamento para confirmar; tocar abre o app com a janela de confirmação. */
     private static void notifyFound(Context c, PaymentParser.Result r, String launched) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && nm.getNotificationChannel(CHANNEL) == null) {
-            NotificationChannel ch = new NotificationChannel(CHANNEL, "Pagamentos detectados", NotificationManager.IMPORTANCE_DEFAULT);
-            ch.setDescription("Avisa quando um pagamento ou recebimento pode ser lançado.");
-            nm.createNotificationChannel(ch);
-        }
+        channel(nm);
         Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent pi = PendingIntent.getActivity(c, 1, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         String title = launched != null ? ("income".equals(r.kind) ? "Entrada lançada" : "Saída lançada")

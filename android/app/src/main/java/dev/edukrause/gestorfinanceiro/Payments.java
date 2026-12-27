@@ -39,10 +39,7 @@ final class Payments implements SharedPreferences.OnSharedPreferenceChangeListen
         web.addJavascriptInterface(new Bridge(), BRIDGE);
     }
 
-    boolean enabled() {
-        String flat = Settings.Secure.getString(activity.getContentResolver(), "enabled_notification_listeners");
-        return flat != null && flat.contains(new ComponentName(activity, PaymentListener.class).flattenToString());
-    }
+    boolean enabled() { return PaymentListener.hasAccess(activity); }
 
     /** Comprovante compartilhado com o app: lê, guarda na fila e abre a janela de lançamento. */
     void handleShare(android.content.Intent intent) {
@@ -80,9 +77,12 @@ final class Payments implements SharedPreferences.OnSharedPreferenceChangeListen
 
     /** Religa a leitura e busca o que ficou na barra de notificações. */
     private void catchUp() {
+        PaymentListener.ensureComponent(activity);
         PaymentListener l = PaymentListener.running;
-        if (l != null && PaymentSources.anyOn(activity)) l.scan();
-        else rebind();
+        if (l != null && PaymentSources.anyOn(activity)) { l.scan(); return; }
+        rebind();
+        main.removeCallbacks(kick);
+        main.postDelayed(kick, 3000);
     }
 
     boolean batteryOk() {
@@ -102,7 +102,7 @@ final class Payments implements SharedPreferences.OnSharedPreferenceChangeListen
 
     String sources() {
         try {
-            return new JSONObject().put("access", enabled()).put("sources", PaymentSources.read(activity)).toString();
+            return new JSONObject().put("access", enabled()).put("lost", PaymentListener.lostAccess(activity)).put("sources", PaymentSources.read(activity)).toString();
         } catch (Exception e) {
             return "{}";
         }
@@ -167,6 +167,7 @@ final class Payments implements SharedPreferences.OnSharedPreferenceChangeListen
         resumed = false;
         PaymentStore.prefs(activity).unregisterOnSharedPreferenceChangeListener(this);
         main.removeCallbacks(next);
+        main.removeCallbacks(kick);
     }
 
     /** Página do sistema terminou de carregar (inclusive depois de lançar). */
@@ -181,6 +182,10 @@ final class Payments implements SharedPreferences.OnSharedPreferenceChangeListen
     public void onSharedPreferenceChanged(SharedPreferences p, String key) {
         if (PaymentStore.KEY.equals(key) && showing == null && resumed) { main.removeCallbacks(next); main.postDelayed(next, 500); }
     }
+
+    private final Runnable kick = this::kickIfOpen;
+
+    private void kickIfOpen() { if (resumed) PaymentListener.kick(activity); }
 
     private final Runnable next = this::showNext;
 
@@ -197,7 +202,7 @@ final class Payments implements SharedPreferences.OnSharedPreferenceChangeListen
                 if (!enabled()) maybeAskToEnable();
                 else if (PaymentListener.running == null) {
                     // Dá tempo de o Android religar antes de avisar que parou.
-                    if (System.currentTimeMillis() - resumedAt < 8000) main.postDelayed(next, 3000);
+                    if (System.currentTimeMillis() - resumedAt < 25000) main.postDelayed(next, 3000);
                     else maybeAskRestart();
                 }
                 else if (!batteryOk()) maybeAskBattery();
@@ -245,6 +250,16 @@ final class Payments implements SharedPreferences.OnSharedPreferenceChangeListen
 
     private void maybeAskToEnable() {
         SharedPreferences prefs = PaymentStore.prefs(activity);
+        // Perdeu a permissão nesta versão: avisa uma vez, na hora, em vez de esperar os 3 dias.
+        if (PaymentListener.lostAccess(activity) && prefs.getInt("lostAskedVersion", 0) != BuildConfig.VERSION_CODE) {
+            prefs.edit().putInt("lostAskedVersion", BuildConfig.VERSION_CODE).apply();
+            prompting = true;
+            WebDialog.show(web, BRIDGE, "enable", "Ative a leitura dos avisos",
+                "O Android desligou a permissão de ler as notificações. Suas escolhas e origens continuam salvas.\n\n"
+                + "Na próxima tela, é só ativar o Gestor Financeiro.", null, null,
+                new String[][]{{"notnow", "Agora não", ""}, {"enable", "Ativar", "main"}}, "notnow", ok -> { if (!ok) prompting = false; });
+            return;
+        }
         if (System.currentTimeMillis() - prefs.getLong("askedAt", 0) < ASK_AGAIN_MS) return;
         prompting = true;
         String text = "O app pode ler os avisos do seu banco e da carteira digital (Pix, compras no cartão e pagamentos por aproximação) "
@@ -285,7 +300,7 @@ final class Payments implements SharedPreferences.OnSharedPreferenceChangeListen
             && activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             activity.requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 41);
         }
-        try { activity.startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); }
+        try { activity.startActivity(PaymentListener.accessSettings(activity)); }
         catch (Exception e) { activity.startActivity(new Intent(Settings.ACTION_SETTINGS)); }
     }
 
