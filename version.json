@@ -1,7 +1,7 @@
 {
-  "versionCode": 16,
-  "versionName": "1.7.5",
-  "notes": "Corrige comprovantes de cobrança Pix: data do pagamento e descrição certas.",
+  "versionCode": 17,
+  "versionName": "1.7.6",
+  "notes": "Depois de atualizar, a leitura dos pagamentos volta sozinha e suas escolhas continuam marcadas.",
   "minVersionCode": 1,
-  "apkUrl": "https://raw.githubusercontent.com/edukrause/gestor-financeiro/app-updates/apk/gestor-financeiro-1.7.5.apk"
+  "apkUrl": "https://raw.githubusercontent.com/edukrause/gestor-financeiro/app-updates/apk/gestor-financeiro-1.7.6.apk"
 }
